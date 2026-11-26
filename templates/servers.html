@@ -1,0 +1,934 @@
+{% extends "base.html" %}
+{% set stat = namespace(online=0, offline=0, blocked=0, china_on=0, china_off=0) %}
+{% for x in servers %}
+  {% if (x.status or '')|upper == 'ONLINE' %}{% set stat.online = stat.online + 1 %}{% endif %}
+  {% if (x.status or '')|upper == 'OFFLINE' %}{% set stat.offline = stat.offline + 1 %}{% endif %}
+  {% if x.china_blocked %}{% set stat.blocked = stat.blocked + 1 %}{% endif %}
+  {% if x.china_effective_enabled %}{% set stat.china_on = stat.china_on + 1 %}{% else %}{% set stat.china_off = stat.china_off + 1 %}{% endif %}
+{% endfor %}
+{% block page_title %}VPS{% endblock %}
+{% block sidebar_extra %}
+<div class="sidebar-quick-stats">
+  <strong>Thống kê nhanh</strong>
+  <div><span><i class="dot total"></i>Tổng VPS</span><b>{{servers|length}}</b></div>
+  <div><span><i class="dot online"></i>Online</span><b>{{stat.online}}</b></div>
+  <div><span><i class="dot offline"></i>Offline</span><b>{{stat.offline}}</b></div>
+  <div><span><i class="dot china"></i>China ON</span><b>{{stat.china_on}}</b></div>
+  <div><span><i class="dot chinaoff"></i>China OFF</span><b>{{stat.china_off}}</b></div>
+  <div><span><i class="dot blocked"></i>Bị chặn</span><b>{{stat.blocked}}</b></div>
+</div>
+{% endblock %}
+{% block content %}
+
+
+<section class="panel page-panel vps-manager-head">
+  <div class="panel-heading split vps-top-heading">
+    <div>
+      <h2>Quản lý VPS</h2>
+      <p class="section-subtitle">Thêm từng VPS hoặc nhập hàng loạt, sau đó cài Relay Agent từ lệnh được tạo riêng cho từng máy.</p>
+    </div>
+    <span class="soft-badge">{{servers|length}} VPS</span>
+  </div>
+
+  <div class="vps-add-tabs">
+    <button type="button" class="vps-tab active" data-target="add-single">＋ Thêm VPS</button>
+    <button type="button" class="vps-tab" data-target="add-bulk">▦ Thêm VPS hàng loạt</button>
+    <a class="vps-tab log-link-btn" href="/remote-jobs">☷ Job từ xa</a>
+    <a class="vps-tab log-link-btn" href="/remote-installs">☷ Log cài đặt</a>
+  </div>
+</section>
+
+<section class="panel page-panel mt vps-add-panel hidden" id="add-single">
+  <div class="panel-heading"><h2>Thêm VPS</h2></div>
+  <form method="post" class="create-grid vps-create-grid">
+    <div><label>Tên VPS</label><input name="name" placeholder="AWS SG 01" required></div>
+    <div><label>Nhóm</label><input name="group_name" value="Default" list="groups"><datalist id="groups">{% for g in groups %}<option value="{{g.name}}">{% endfor %}</datalist></div>
+    <div><label>IP / Host SSH</label><input name="ssh_host" placeholder="54.x.x.x"></div>
+    <div><label>SSH User</label><input name="ssh_user" value="root"></div>
+    <div><label>SSH Port</label><input name="ssh_port" type="number" value="22" min="1" max="65535"></div>
+    <div><label>Xác thực SSH</label><select name="ssh_auth_type"><option value="none" selected>Bỏ qua SSH</option><option value="key">SSH Key</option><option value="password">Mật khẩu</option></select></div>
+    <div><label>SSH Key</label><select name="ssh_key_id"><option value="">-- Chưa chọn --</option>{% for k in ssh_keys %}<option value="{{k.id}}">{{k.name}}</option>{% endfor %}</select></div>
+    <div><label>Mật khẩu SSH</label><input name="ssh_password" type="password" autocomplete="new-password" placeholder="Chỉ nhập khi dùng Password"></div>
+    <div><label>Hostname riêng <span class="optional">(tùy chọn)</span></label><input name="dns_hostname" placeholder="Để trống = dùng DNS Pool"></div>
+    <div class="create-action"><button class="primary-btn">＋ Tạo VPS</button></div>
+  </form>
+</section>
+
+<section class="panel page-panel mt vps-add-panel hidden" id="add-bulk">
+  <div class="panel-heading split">
+    <div>
+      <h2>Thêm VPS hàng loạt</h2>
+      <p class="section-subtitle">Mỗi dòng là một VPS. Toàn bộ VPS trong lần nhập này dùng chung Nhóm, DNS và phương thức xác thực SSH.</p>
+    </div>
+    <span class="soft-badge">Tối đa 500 VPS/lần</span>
+  </div>
+
+  <form method="post" action="/servers/bulk" class="bulk-form">
+    <div class="bulk-grid">
+      <div class="bulk-main">
+        <label>Danh sách VPS</label>
+        <textarea name="bulk_rows" rows="15" required placeholder="54.251.10.11
+54.251.10.12
+54.251.10.13"></textarea>
+        <div class="format-help">
+          <b>Nếu có Tên VPS chung:</b>
+          <code>IP/Host</code>
+          <span>hoặc</span>
+          <code>IP/Host|SSH User|SSH Port</code>
+          <span>·</span>
+          <b>Không nhập tên chung:</b>
+          <code>Tên VPS|IP/Host</code>
+        </div>
+      </div>
+
+      <div class="bulk-options">
+        <div><label>Tên VPS chung</label><input name="common_name" placeholder="Ví dụ: AWS IN"></div>
+        <div><label>Nhóm chung</label><input name="group_name" value="Default" list="bulk-groups"><datalist id="bulk-groups">{% for g in groups %}<option value="{{g.name}}">{% endfor %}</datalist></div>
+        <div><label>SSH User mặc định</label><input name="ssh_user" value="root"></div>
+        <div><label>SSH Port mặc định</label><input name="ssh_port" type="number" value="22" min="1" max="65535"></div>
+        <div><label>Xác thực SSH</label><select name="ssh_auth_type"><option value="none" selected>Bỏ qua SSH</option><option value="key">SSH Key</option><option value="password">Mật khẩu</option></select></div>
+        <div><label>SSH Key chung</label><select name="ssh_key_id"><option value="">-- Chưa chọn --</option>{% for k in ssh_keys %}<option value="{{k.id}}">{{k.name}}</option>{% endfor %}</select></div>
+        <div><label>Mật khẩu SSH chung</label><input name="ssh_password" type="password" autocomplete="new-password" placeholder="Chỉ nhập khi dùng Password"></div>
+        <div><label>Hostname riêng chung <span class="optional">(tùy chọn)</span></label><input name="dns_hostname" placeholder="Để trống = DNS Pool"></div>
+      </div>
+    </div>
+
+    <div class="bulk-note">
+      <b>Lưu ý:</b> nếu chưa muốn dùng SSH, chọn <b>Bỏ qua SSH</b>; VPS vẫn được tạo và Agent/DNS vẫn hoạt động. Nếu nhập <b>Tên VPS chung = AWS IN</b>, danh sách IP sẽ tự được đặt tên <b>AWS IN 01, AWS IN 02, AWS IN 03...</b>. Để Hostname riêng trống nếu muốn tất cả VPS tham gia chung <b>DNS Pool</b>.
+    </div>
+    <div class="form-actions"><button class="primary-btn" type="submit">▦ Thêm danh sách VPS</button></div>
+  </form>
+</section>
+
+<section class="vps-kpi-grid">
+  <article class="vps-kpi"><div><span>Tổng VPS</span><strong>{{servers|length}}</strong><small>Tất cả</small></div><div class="kpi-icon total">▤</div></article>
+  <article class="vps-kpi"><div><span>Online</span><strong class="green">{{stat.online}}</strong><small>{% if servers|length %}{{'%.1f'|format(stat.online*100/(servers|length))}}%{% else %}0%{% endif %}</small></div><div class="mini-wave greenwave">⌁</div></article>
+  <article class="vps-kpi"><div><span>Offline</span><strong class="red">{{stat.offline}}</strong><small>{% if servers|length %}{{'%.1f'|format(stat.offline*100/(servers|length))}}%{% else %}0%{% endif %}</small></div><div class="mini-wave redwave">⌁</div></article>
+  <article class="vps-kpi"><div><span>Bị chặn</span><strong class="orange">{{stat.blocked}}</strong><small>IP nội địa</small></div><div class="kpi-icon blocked">♢</div></article>
+</section>
+
+<section class="panel page-panel mt vps-full-width-page">
+  <div class="ops-toolbar">
+    <div class="bulk-action-box">
+      <select id="mockBulkAction" aria-label="Chọn hành động hàng loạt">
+        <option value="">-- Chọn hành động --</option>
+        <option value="test">Test SSH</option>
+        <option value="install">Cài từ xa</option>
+        <option value="update">Cập nhật Agent</option>
+        <option value="dns-off">Tạm gỡ DNS</option>
+        <option value="dns-on">Bật lại DNS</option>
+      </select>
+      <button type="button" id="mockBulkRun" class="mock-primary">Thực hiện</button>
+      <span>Đã chọn: <b id="selectedVpsCount">0</b></span>
+    </div>
+    <div class="ops-search">
+      <div class="vps-search-box"><span>⌕</span><input id="vpsSearch" type="search" placeholder="Tìm tên, IP, hostname..." autocomplete="off"></div>
+      <button type="button" class="square-filter" id="quickFilterToggle">⌕</button>
+      <button type="button" class="filter-menu-btn" id="filterMenuBtn">⚑ Bộ lọc⌄</button>
+    </div>
+  </div>
+  <div class="status-filter-row" id="vpsFilterChips">
+    <button type="button" class="filter-chip active" data-filter="all">Tất cả <b>{{servers|length}}</b></button>
+    <button type="button" class="filter-chip" data-filter="online">Online <b>{{stat.online}}</b></button>
+    <button type="button" class="filter-chip" data-filter="offline">Offline <b>{{stat.offline}}</b></button>
+    <button type="button" class="filter-chip" data-filter="china-on">China ON <b>{{stat.china_on}}</b></button>
+    <button type="button" class="filter-chip" data-filter="china-off">China OFF <b>{{stat.china_off}}</b></button>
+    <div class="extra-filter-menu hidden" id="extraFilterMenu">
+      <button type="button" data-filter="a">IPv4 A</button><button type="button" data-filter="aaaa">IPv6 AAAA</button><button type="button" data-filter="none">Không DNS</button><button type="button" data-filter="blocked">Bị chặn</button>
+    </div>
+  </div>
+
+  <details class="bulk-tools legacy-bulk-tools">
+    <summary>
+      <span>⚙ Công cụ hàng loạt</span>
+      <small>Tích VPS hoặc chọn Nhóm khi cần</small>
+    </summary>
+    <div class="bulk-control-bar">
+    <div class="bulk-target-note"><b>Điều khiển hàng loạt:</b> tích VPS bên dưới hoặc chọn cả Nhóm.</div>
+    <form method="post" action="/servers/test-ssh-bulk" id="bulkTestForm" class="bulk-control-form">
+      <input type="hidden" name="target_mode" value="selected">
+      <div class="selected-ids"></div>
+      <button class="outline-small" type="submit">Test SSH đã tích</button>
+    </form>
+    <form method="post" action="/servers/install-remote-bulk" id="bulkInstallForm" class="bulk-control-form">
+      <input type="hidden" name="target_mode" value="selected">
+      <div class="selected-ids"></div>
+      <button class="outline-small install-now" type="submit">Cài từ xa đã tích</button>
+    </form>
+    <form method="post" action="/servers/update-agent-bulk" id="bulkAgentUpdateForm" class="bulk-control-form">
+      <input type="hidden" name="target_mode" value="selected">
+      <div class="selected-ids"></div>
+      <button class="outline-small" type="submit">Cập nhật Agent đã tích</button>
+    </form>
+    <form method="post" action="/servers/remove-dns-bulk" id="bulkDnsRemoveForm" class="bulk-control-form" onsubmit="return confirm('Tạm gỡ DNS Cloudflare của các VPS đã tích? VPS vẫn được giữ và có thể bật DNS lại sau.')">
+      <input type="hidden" name="target_mode" value="selected">
+      <div class="selected-ids"></div>
+      <button class="outline-small" type="submit">Tạm gỡ DNS đã tích</button>
+    </form>
+    <form method="post" action="/servers/resume-dns-bulk" id="bulkDnsResumeForm" class="bulk-control-form" onsubmit="return confirm('Bật lại DNS cho các VPS đã tích? Hệ thống sẽ đồng bộ theo trạng thái hiện tại.')">
+      <input type="hidden" name="target_mode" value="selected">
+      <div class="selected-ids"></div>
+      <button class="outline-small" type="submit">Bật lại DNS đã tích</button>
+    </form>
+    <form method="post" action="/servers/test-ssh-bulk" class="bulk-control-form group-form">
+      <input type="hidden" name="target_mode" value="group">
+      <select name="target_group" required><option value="">-- Nhóm VPS --</option>{% for g in groups %}<option value="{{g.name}}">{{g.name}}</option>{% endfor %}</select>
+      <button class="outline-small" type="submit">Test cả nhóm</button>
+    </form>
+    <form method="post" action="/servers/install-remote-bulk" class="bulk-control-form group-form" onsubmit="return confirm('Xếp hàng cài từ xa cho toàn bộ nhóm VPS này?')">
+      <input type="hidden" name="target_mode" value="group">
+      <select name="target_group" required><option value="">-- Nhóm VPS --</option>{% for g in groups %}<option value="{{g.name}}">{{g.name}}</option>{% endfor %}</select>
+      <button class="outline-small install-now" type="submit">Cài cả nhóm</button>
+    </form>
+    <form method="post" action="/servers/update-agent-bulk" class="bulk-control-form group-form" onsubmit="return confirm('Cập nhật Relay Agent cho toàn bộ nhóm? Nyanpass sẽ không chạy.')">
+      <input type="hidden" name="target_mode" value="group">
+      <select name="target_group" required><option value="">-- Nhóm VPS --</option>{% for g in groups %}<option value="{{g.name}}">{{g.name}}</option>{% endfor %}</select>
+      <button class="outline-small" type="submit">Cập nhật Agent cả nhóm</button>
+    </form>
+
+    <form method="post" action="/servers/test-ssh-bulk" class="bulk-control-form" onsubmit="return confirm('Xếp hàng Test SSH cho tất cả VPS đã cấu hình SSH?')">
+      <input type="hidden" name="target_mode" value="all">
+      <button class="outline-small" type="submit">Test tất cả VPS</button>
+    </form>
+
+    <form method="post" action="/servers/install-remote-bulk" class="bulk-control-form" onsubmit="return confirm('Xếp hàng cài từ xa cho tất cả VPS đã cấu hình SSH? Các VPS sẽ chạy tuần tự từng máy.')">
+      <input type="hidden" name="target_mode" value="all">
+      <button class="outline-small install-now" type="submit">Cài tất cả VPS</button>
+    </form>
+    <form method="post" action="/servers/update-agent-bulk" class="bulk-control-form" onsubmit="return confirm('Cập nhật Relay Agent cho tất cả VPS đã cấu hình SSH? Nyanpass sẽ không chạy. Các VPS chạy tuần tự.')">
+      <input type="hidden" name="target_mode" value="all">
+      <button class="outline-small" type="submit">Cập nhật Agent tất cả</button>
+    </form>
+    </div>
+  </details>
+
+  <div id="batchProgress" class="batch-progress hidden">
+    <div class="batch-progress-head">
+      <div>
+        <b id="batchTitle">Đang xử lý hàng loạt</b>
+        <span id="batchSummary">Đang tải trạng thái...</span>
+      </div>
+      <div class="batch-progress-actions">
+        <a href="/remote-jobs">Xem tất cả Job</a>
+        <button type="button" id="batchDismiss" class="batch-dismiss hidden" title="Đóng thông báo" aria-label="Đóng thông báo">×</button>
+      </div>
+    </div>
+    <div class="batch-progress-bar"><i id="batchProgressBar"></i></div>
+    <div class="batch-counts">
+      <span class="bp-success">✓ OK: <b id="bpSuccess">0</b></span>
+      <span class="bp-error">✕ Lỗi: <b id="bpError">0</b></span>
+      <span class="bp-busy">! Bận: <b id="bpBusy">0</b></span>
+      <span class="bp-running">↻ Đang chạy: <b id="bpRunning">0</b></span>
+      <span class="bp-pending">… Chờ: <b id="bpPending">0</b></span>
+    </div>
+    <div id="batchJobList" class="batch-job-list"></div>
+  </div>
+
+  <div class="vps-group-tables" id="vpsGroupTables">
+{% for vg in server_groups %}
+  <section class="vps-group-section" data-group-name="{{vg.name|lower}}">
+    <div class="vps-group-heading">
+      <div><h3>{{vg.name}}</h3><span>Nhóm VPS riêng</span></div>
+      <b class="vps-group-count">{{vg.servers|length}} VPS</b>
+    </div>
+    <div class="table-wrap server-list-wrap"><table class="vps-table server-list-table">
+<thead>
+  <tr>
+    <th class="select-col"><input type="checkbox" class="select-group-vps" title="Chọn tất cả VPS đang hiển thị trong nhóm này"></th>
+    <th>VPS</th>
+    <th>IP / Dữ liệu</th>
+    <th>Kết nối</th>
+    <th>DNS</th>
+    <th>Quản lý</th>
+  </tr>
+</thead>
+<tbody>
+{% for s in vg.servers %}
+
+<tr id="vps-{{s.id}}" class="vps-data-row"
+  data-status="{{(s.status or '')|lower}}"
+  data-family="{{(s.dns_family or 'NONE')|lower}}"
+  data-blocked="{{'1' if s.china_blocked else '0'}}" data-china="{{'on' if s.china_effective_enabled else 'off'}}">
+  <td class="select-col" data-label=""><input class="vps-select" type="checkbox" value="{{s.id}}"></td>
+
+  <td class="vps-summary-cell" data-label="VPS">
+    <div class="vps-name-line"><i class="server-dot {{s.status|lower}}"></i><b>{{s.name}}</b></div>
+    <div class="vps-meta-line">
+      <span class="group-static-badge">{{s.group_name or 'Default'}}</span>
+      <span class="sub-id">{{s.server_uuid[:8]}}</span>
+    </div>
+  </td>
+
+  <td class="ip-stack-cell" data-label="IP / Dữ liệu">
+    {% if s.current_ip %}<div class="ip-line"><span class="family-chip v4">IPv4</span><span class="mono-ip">{{s.current_ip}}</span></div>{% endif %}
+    {% if s.current_ipv6 %}<div class="ip-line"><span class="family-chip v6">IPv6</span><span class="mono-ip ipv6">{{s.current_ipv6}}</span></div>{% endif %}
+    {% if not s.current_ip and not s.current_ipv6 %}<span class="muted">Chưa có IP</span>{% endif %}
+    <div class="traffic-line">
+      <span class="traffic-label">Dữ liệu:</span> {{ '%.2f'|format((s.traffic_month_bytes or 0)/1073741824) }} GB
+      {% if s.traffic_limit_override_gb %}<span> / {{s.traffic_limit_override_gb|round(1)}} GB</span>{% endif %}
+      {% if s.rotation_selected %}<span class="slot-chip">DNS SLOT</span>{% endif %}
+    </div>
+  </td>
+
+  <td class="network-cell" data-label="Kết nối">
+    <div class="network-top">
+      <span class="badge {{s.status|lower}}">{{s.status}}</span>
+      <form method="post" action="/servers/{{s.id}}/china-config" class="compact-inline">
+        <input type="hidden" name="china_check_enabled" value="{{0 if s.china_check_enabled else 1}}">
+        <input type="hidden" name="china_probe_port" value="{{s.china_probe_port or 0}}">
+        <button class="toggle-btn {{'on' if s.china_effective_enabled else ''}}"
+          title="Tự chọn theo DNS nhóm: {{s.china_display_family}} · {{s.china_display_status}}">
+          China {{'ON' if s.china_effective_enabled else 'OFF'}}
+        </button>
+      </form>
+    </div>
+    {% if s.china_check_enabled and s.china_display_family!='-' %}
+      <div class="china-state-line">
+        <span>{{s.china_display_family}}</span>
+        <b class="{{'positive' if s.china_display_status=='OK' else ('negative' if s.china_display_status=='BLOCKED' else ('muted' if s.china_display_status in ['OFF','DISABLED'] else 'warning'))}}">
+          {{s.china_display_status}}
+        </b>
+      </div>
+    {% endif %}
+    <form method="post" action="/servers/{{s.id}}/china-config" class="port-form">
+      <input type="hidden" name="china_check_enabled" value="{{1 if s.china_check_enabled else 0}}">
+      <label>Port</label>
+      <select name="china_probe_port" onchange="this.form.submit()">
+        <option value="0" {% if not s.china_probe_port %}selected{% endif %}>AUTO{% if s.china_good_port %} ({{s.china_good_port}}){% endif %}</option>
+        <option value="443" {% if s.china_probe_port==443 %}selected{% endif %}>443</option>
+        <option value="80" {% if s.china_probe_port==80 %}selected{% endif %}>80</option>
+        <option value="22" {% if s.china_probe_port==22 %}selected{% endif %}>22</option>
+      </select>
+    </form>
+  </td>
+
+  <td class="dns-compact-cell" data-label="DNS">
+    <div class="hostname-line" title="{{s.dns_name or '-'}}">{{s.dns_name or '-'}}</div>
+    <div class="dns-state-main">
+      {% if (s.group_dns_profile.dns_mode or 'legacy')=='group' %}
+        {% if (s.dns_family or 'NONE')=='AAAA' %}
+          <span class="family-chip v6">AAAA</span>
+          <span class="dns-state {% if s.dns_state_v6=='ACTIVE' %}positive{% elif s.dns_state_v6 in ['ERROR','MISMATCH'] %}negative{% elif s.dns_state_v6=='PENDING' %}warning{% else %}muted{% endif %}">
+            {% if s.dns_state_v6=='DISABLED' %}OFF{% elif s.dns_state_v6=='PENDING' %}CHỜ{% elif s.dns_state_v6=='ERROR' %}LỖI{% else %}{{s.dns_state_v6 or 'UNKNOWN'}}{% endif %}
+          </span>
+        {% else %}
+          <span class="family-chip v4">A</span>
+          <span class="dns-state {% if s.dns_state=='ACTIVE' %}positive{% elif s.dns_state in ['ERROR','MISMATCH'] %}negative{% elif s.dns_state=='PENDING' %}warning{% else %}muted{% endif %}">
+            {% if s.dns_state=='DISABLED' %}OFF{% elif s.dns_state=='PENDING' %}CHỜ{% elif s.dns_state=='ERROR' %}LỖI{% else %}{{s.dns_state or 'UNKNOWN'}}{% endif %}
+          </span>
+        {% endif %}
+      {% else %}
+        {% if (s.dns_family or 'NONE')=='AAAA' %}
+          <span class="family-chip v6">AAAA</span>
+        {% elif (s.dns_family or 'NONE')=='A' %}
+          <span class="family-chip v4">A</span>
+        {% else %}
+          <span class="muted">NONE</span>
+        {% endif %}
+        {% if s.china_blocked %}
+          <span class="negative">Không tạo</span>
+        {% elif s.dns_state=='ERROR' %}
+          <span class="negative" title="{{s.dns_last_error or ''}}">ERROR</span>
+        {% elif s.dns_state=='MISMATCH' %}
+          <span class="warning" title="{{s.dns_last_error or ''}}">MISMATCH</span>
+        {% elif s.dns_state=='PENDING' %}
+          <span class="warning">CHỜ CHECK</span>
+        {% elif s.dns_state=='DISABLED' %}
+          <span class="muted">OFF</span>
+        {% endif %}
+      {% endif %}
+    </div>
+    <form method="post" action="{{ url_for('server_dns_family',server_id=s.id) }}" class="dns-family-select">
+      <select name="dns_family" onchange="this.form.submit()" title="{% if s.group_pool_family_managed %}Do Group {{s.group_name or 'Default'}} quản lý{% else %}Kho DNS{% endif %}" {% if s.group_pool_family_managed %}disabled{% endif %}>
+        <option value="A" {% if (s.dns_family or 'NONE')=='A' %}selected{% endif %}>IPv4 A</option>
+        <option value="AAAA" {% if s.dns_family=='AAAA' %}selected{% endif %}>IPv6 AAAA</option>
+        <option value="NONE" {% if (s.dns_family or 'NONE')=='NONE' %}selected{% endif %}>Không DNS</option>
+      </select>
+      {% if s.group_pool_family_managed %}<small class="muted">Theo Group</small>{% endif %}
+    </form>
+  </td>
+
+  <td class="manage-cell" data-label="Quản lý">
+    <details class="row-manage">
+      <summary class="manage-kebab" aria-label="Mở quản lý" title="Quản lý">⋮</summary>
+      <div class="manage-panel">
+        <button type="button" class="manage-close" aria-label="Đóng" title="Đóng"
+          onclick="this.closest('details.row-manage').open=false">×</button>
+
+        <div class="manage-section">
+          <div class="manage-title">SSH / Agent</div>
+          <div id="ssh-status-{{s.id}}" class="manage-grid">
+            {% if (s.ssh_auth_type or 'none')=='none' %}
+              <span class="muted manage-note">Bỏ qua SSH</span>
+            {% elif s.ssh_host and ((s.ssh_auth_type=='password' and s.ssh_password_enc) or (s.ssh_auth_type=='key' and s.ssh_key_id)) %}
+              {% if s.active_job %}
+                <span class="job-pill {{s.active_job.status|lower}}">{{s.active_job.action}} · {{s.active_job.status}}</span>
+              {% else %}
+                <form method="post" action="/servers/{{s.id}}/test-ssh"><button class="outline-small">Test SSH</button></form>
+                {% if s.can_install %}
+                  <form method="post" action="/servers/{{s.id}}/install-remote"><button class="outline-small install-now">Cài từ xa</button></form>
+                  <form method="post" action="/servers/{{s.id}}/update-agent"><button class="outline-small" title="Chỉ cập nhật Relay Agent, không chạy Nyanpass">Cập nhật Agent</button></form>
+                {% endif %}
+                {% if s.latest_job %}
+                  <span class="job-pill latest-job-status {{s.latest_job.status|lower}}">
+                    {{'SSH OK' if s.latest_job.action=='TEST_SSH' and s.latest_job.status=='SUCCESS' else ('SSH LỖI' if s.latest_job.action=='TEST_SSH' and s.latest_job.status=='ERROR' else ('CÀI OK' if s.latest_job.action=='INSTALL' and s.latest_job.status=='SUCCESS' else ('CÀI LỖI' if s.latest_job.action=='INSTALL' and s.latest_job.status=='ERROR' else ('AGENT OK' if s.latest_job.action=='UPDATE_AGENT' and s.latest_job.status=='SUCCESS' else ('AGENT LỖI' if s.latest_job.action=='UPDATE_AGENT' and s.latest_job.status=='ERROR' else s.latest_job.status))))) }}
+                  </span>
+                {% endif %}
+              {% endif %}
+              {% if s.latest_install_log %}<a class="outline-small {{'install-log-error' if s.latest_install_log.status=='ERROR' else 'install-log-ok'}}" href="/remote-installs/{{s.latest_install_log.id}}">Log</a>{% endif %}
+            {% else %}
+              <span class="negative manage-note">Thiếu cấu hình SSH</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="manage-section">
+          <div class="manage-title">Dữ liệu</div>
+          <form method="post" action="/servers/{{s.id}}/traffic-limit" class="manage-traffic" title="Để trống = dùng ngưỡng mặc định của DNS Pool/Group">
+            <input type="number" min="0.1" max="100000" step="0.1" name="traffic_limit_override_gb" value="{{s.traffic_limit_override_gb if s.traffic_limit_override_gb is not none else ''}}" placeholder="Mặc định GB">
+            <button type="submit">Lưu</button>
+          </form>
+        </div>
+
+        <div class="manage-section">
+          <div class="manage-title">Thao tác VPS</div>
+          <div class="manage-actions">
+            {% if s.can_install %}<button class="action-btn terminal" type="button" onclick="copyInstall(this,{{s.id}})" title="Sao chép lệnh Agent">⧉ Sao chép</button>{% endif %}
+            <a class="action-btn" href="/run-command?server_id={{s.id}}" title="Chạy lệnh">›_ Lệnh</a>
+            {% if s.manual_dns_disabled %}
+              <form method="post" action="/servers/{{s.id}}/resume-dns" onsubmit="return confirm('Bật lại DNS cho VPS {{s.name}}?')"><button class="action-btn">DNS+</button></form>
+            {% else %}
+              <form method="post" action="/servers/{{s.id}}/remove-dns" onsubmit="return confirm('Tạm gỡ DNS Cloudflare của VPS {{s.name}}? Có thể bật lại sau bằng DNS+.')"><button class="action-btn">DNS−</button></form>
+            {% endif %}
+            <form method="post" action="/servers/{{s.id}}/delete" onsubmit="return confirm('Xóa VPS?')"><button class="action-btn delete">⌫ Xóa</button></form>
+          </div>
+        </div>
+
+      </div>
+    </details>
+  </td>
+</tr>
+
+{% endfor %}
+</tbody></table></div>
+  </section>
+{% endfor %}
+  </div>
+  <div class="vps-pagination">
+    <div class="page-size">Hiển thị <select id="pageSize"><option value="all" selected>Tất cả</option><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select> trên mỗi trang</div>
+    <div class="page-summary" id="pageSummary">Hiển thị 0 - 0 / {{servers|length}} VPS</div>
+    <div class="page-buttons" id="pageButtons"></div>
+  </div>
+</section>
+
+
+<!-- V8.9.9.35: professional VPS UI assets must render inside inherited block -->
+<style>
+.traffic-limit-mini{display:flex;align-items:center;gap:3px;margin-top:3px;max-width:165px}
+.traffic-limit-mini input{width:94px!important;height:23px!important;padding:2px 5px!important;font-size:10px!important}
+.traffic-limit-mini button{height:23px;padding:2px 6px;border-radius:5px;font-size:10px;white-space:nowrap}
+</style>
+
+
+
+
+<style>
+/* V8.9.9.35 — clean VPS inventory: 6 columns, no desktop overflow. */
+.server-list-wrap{width:100%!important;max-width:100%!important;overflow:visible!important}
+.server-list-table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:separate;border-spacing:0}
+.server-list-table th,.server-list-table td{box-sizing:border-box;overflow:visible!important;vertical-align:middle!important}
+.server-list-table th:nth-child(1),.server-list-table td:nth-child(1){width:34px!important}
+.server-list-table th:nth-child(2),.server-list-table td:nth-child(2){width:14%!important}
+.server-list-table th:nth-child(3),.server-list-table td:nth-child(3){width:29%!important}
+.server-list-table th:nth-child(4),.server-list-table td:nth-child(4){width:18%!important}
+.server-list-table th:nth-child(5),.server-list-table td:nth-child(5){width:24%!important}
+.server-list-table th:nth-child(6),.server-list-table td:nth-child(6){width:15%!important}
+
+.vps-summary-cell{line-height:1.2}.vps-name-line{margin-bottom:5px}
+.vps-meta-line{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.vps-meta-line .sub-id{display:inline!important;margin:0!important;font-size:8.5px!important;color:#98a2b3}
+.group-static-badge{min-height:21px!important;padding:0 6px!important;font-size:8.5px!important}
+
+.ip-stack-cell{text-align:left!important}
+.ip-line{display:flex;align-items:center;gap:5px;min-width:0;margin:2px 0}
+.family-chip{display:inline-flex;align-items:center;justify-content:center;min-width:27px;height:18px;padding:0 4px;border-radius:4px;background:#f2f4f7;color:#475467;font-size:8px;font-weight:800;flex:0 0 auto}
+.mono-ip{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:9.5px}
+.mono-ip.ipv6{font-size:8.5px}
+.traffic-line{margin-top:4px;color:#667085;font-size:8.5px;white-space:normal}
+.slot-chip{margin-left:4px;padding:1px 4px;border-radius:4px;background:#ecfdf3;color:#027a48;font-size:7.5px;font-weight:700}
+
+.network-cell{white-space:normal!important}
+.network-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.compact-inline{margin:0!important}
+.network-cell .toggle-btn{height:23px!important;padding:0 6px!important;font-size:8.5px!important}
+.network-cell .badge{font-size:8.5px!important}
+.china-state-line{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:8px}
+.port-form{display:flex;align-items:center;gap:4px;margin-top:5px!important}
+.port-form label{margin:0!important;font-size:8px!important;color:#667085!important}
+.port-form select{width:auto!important;min-width:58px;height:22px!important;font-size:8.5px!important;padding:0 2px!important}
+
+.dns-compact-cell{white-space:normal!important}
+.hostname-line{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;margin-bottom:5px}
+.dns-state-main{display:flex;align-items:center;gap:5px;min-height:20px;font-size:9px;font-weight:700}
+.dns-family-select{margin:5px 0 0!important}
+.dns-family-select select{width:100%!important;height:24px!important;font-size:8.5px!important;padding:0 4px!important}
+
+.manage-cell{text-align:center;position:relative}
+.row-manage{width:100%}
+.row-manage>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:84px;height:28px;padding:0 9px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;color:#344054;font-size:9px;font-weight:700;box-sizing:border-box}
+.row-manage>summary::-webkit-details-marker{display:none}
+.row-manage[open]>summary{background:#f8fafc;border-color:#98a2b3}
+.manage-panel{width:100%;margin-top:7px;padding:8px;border:1px solid #e4e7ec;border-radius:8px;background:#fbfcfe;box-sizing:border-box;text-align:left}
+.manage-section+.manage-section{margin-top:8px;padding-top:8px;border-top:1px solid #eaecf0}
+.manage-title{margin-bottom:5px;color:#667085;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+.manage-grid,.manage-actions{display:grid;grid-template-columns:1fr;gap:4px}
+.manage-grid form,.manage-actions form{margin:0!important;width:100%}
+.manage-grid .outline-small,.manage-grid .job-pill,.manage-actions .action-btn{width:100%!important;min-width:0!important;min-height:25px!important;height:auto!important;padding:5px 6px!important;box-sizing:border-box;font-size:8.5px!important;display:flex!important;align-items:center!important;justify-content:center!important;text-align:center}
+.manage-actions a{text-decoration:none}.manage-note{font-size:8.5px}
+.manage-traffic{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:4px;margin:0!important}
+.manage-traffic input{width:100%!important;min-width:0!important;height:25px!important;padding:0 5px!important;font-size:8.5px!important}
+.manage-traffic button{height:25px!important;padding:0 4px!important;font-size:8px!important}
+
+@media (min-width:1100px){
+  .server-list-table th,.server-list-table td{padding:8px 6px!important;font-size:9.5px!important}
+}
+@media (min-width:900px) and (max-width:1350px){
+  .server-list-table th,.server-list-table td{padding:7px 4px!important}
+  .server-list-table th:nth-child(2),.server-list-table td:nth-child(2){width:13%!important}
+  .server-list-table th:nth-child(3),.server-list-table td:nth-child(3){width:30%!important}
+  .server-list-table th:nth-child(4),.server-list-table td:nth-child(4){width:18%!important}
+  .server-list-table th:nth-child(5),.server-list-table td:nth-child(5){width:23%!important}
+  .server-list-table th:nth-child(6),.server-list-table td:nth-child(6){width:16%!important}
+  .mono-ip{font-size:8.7px}.mono-ip.ipv6{font-size:7.8px}
+}
+@media (max-width:899px){
+  .server-list-wrap{overflow:visible!important}
+  .server-list-table,.server-list-table tbody,.server-list-table tr,.server-list-table td{display:block!important;width:100%!important}
+  .server-list-table{min-width:0!important}.server-list-table thead{display:none!important}
+  .server-list-table tr{margin:0 0 10px;padding:8px 10px;border:1px solid #e4e7ec;border-radius:10px;background:#fff;box-sizing:border-box}
+  .server-list-table td{border:0!important;padding:6px 0!important;min-height:0!important;display:grid!important;grid-template-columns:92px minmax(0,1fr)!important;gap:8px;align-items:start}
+  .server-list-table td:before{content:attr(data-label);color:#667085;font-size:8.5px;font-weight:700;padding-top:3px}
+  .server-list-table td.select-col{display:block!important;padding-bottom:2px!important}
+  .server-list-table td.select-col:before{display:none}
+  .manage-cell{text-align:left}.row-manage>summary{width:100%}.manage-panel{width:100%}
+}
+</style>
+
+
+<style>
+/* V8.9.9.35 management drawer: prevents action controls from squeezing the VPS table. */
+.manage-cell{position:static!important;text-align:center!important;overflow:visible!important}
+.row-manage{position:static!important;width:100%}
+.row-manage>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:86px;height:29px;padding:0 9px;border:1px solid #d0d5dd;border-radius:7px;background:#fff;color:#344054;font-size:9px;font-weight:700}
+.row-manage>summary::-webkit-details-marker{display:none}
+.row-manage[open]>summary{background:#eef4ff;border-color:#84adff;color:#175cd3}
+.manage-close{
+ position:sticky;top:0;float:right;z-index:2;width:30px;height:30px;margin:-4px -4px 4px 8px;
+ border:1px solid #e4e7ec;border-radius:7px;background:#fff;color:#667085;
+ font-size:18px;line-height:26px;cursor:pointer
+}
+.manage-close:hover{background:#f2f4f7;color:#101828}
+.row-manage[open] .manage-panel{position:fixed!important;z-index:1500;right:20px;top:78px;width:min(500px,calc(100vw - 280px))!important;max-height:calc(100vh - 98px);overflow-y:auto!important;overflow-x:hidden!important;margin:0!important;padding:14px!important;background:#fff!important;border:1px solid #d0d5dd!important;border-radius:12px!important;box-shadow:0 20px 55px rgba(16,24,40,.20);text-align:left!important;box-sizing:border-box}
+.row-manage[open] .manage-grid,.row-manage[open] .manage-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+.row-manage[open] .manage-grid form,.row-manage[open] .manage-actions form{width:100%!important;margin:0!important}
+.row-manage[open] .outline-small,.row-manage[open] .job-pill,.row-manage[open] .action-btn{width:100%!important;min-width:0!important;min-height:31px!important;height:auto!important;padding:6px 8px!important;box-sizing:border-box;font-size:9px!important;display:flex!important;align-items:center!important;justify-content:center!important;text-align:center}
+.row-manage[open] .manage-section+.manage-section{margin-top:11px!important;padding-top:11px!important;border-top:1px solid #eaecf0!important}
+.row-manage[open] .manage-title{margin-bottom:7px!important;font-size:9px!important}
+.row-manage[open] .manage-traffic{display:grid!important;grid-template-columns:minmax(0,1fr) 52px!important;gap:6px!important}
+.row-manage[open] .manage-traffic input,.row-manage[open] .manage-traffic button{height:31px!important;box-sizing:border-box}
+@media(max-width:899px){.row-manage[open] .manage-panel{left:10px!important;right:10px!important;top:60px!important;width:auto!important;max-height:calc(100vh - 72px)!important}.row-manage[open] .manage-grid,.row-manage[open] .manage-actions{grid-template-columns:1fr!important}}
+</style>
+<style>
+/* V8.9.9.35 — professional VPS operations UI; presentation only. */
+.vps-manager-head{padding:18px 20px!important;border:1px solid #e7ecf3!important;border-radius:14px!important;box-shadow:0 1px 3px rgba(16,24,40,.04)!important}
+.vps-top-heading{align-items:flex-start!important}
+.vps-top-heading h2{font-size:18px!important;letter-spacing:-.02em;margin:0 0 4px!important}
+.vps-top-heading .section-subtitle{margin:0!important;color:#667085!important;font-size:11px!important}
+.vps-add-tabs{display:flex!important;gap:8px!important;flex-wrap:wrap!important;margin-top:14px!important}
+.vps-tab{height:34px!important;padding:0 13px!important;border:1px solid #d8e0ea!important;border-radius:8px!important;background:#fff!important;color:#344054!important;font-size:10px!important;font-weight:700!important;box-shadow:0 1px 2px rgba(16,24,40,.03)!important}
+.vps-tab:hover{background:#f8fafc!important;border-color:#b8c5d6!important}
+.vps-tab.active{background:#1677ff!important;border-color:#1677ff!important;color:#fff!important}
+.vps-add-panel{border:1px solid #e7ecf3!important;border-radius:14px!important;box-shadow:0 1px 3px rgba(16,24,40,.04)!important}
+.vps-add-panel.hidden{display:none!important}
+.vps-create-grid{gap:12px!important}
+.vps-create-grid label,.bulk-form label{font-size:9px!important;color:#344054!important;font-weight:700!important;margin-bottom:5px!important}
+.vps-create-grid input,.vps-create-grid select,.bulk-form input,.bulk-form select,.bulk-form textarea{border:1px solid #dbe2ea!important;border-radius:8px!important;background:#fff!important;box-shadow:0 1px 2px rgba(16,24,40,.02)!important}
+.vps-full-width-page{border:1px solid #e7ecf3!important;border-radius:14px!important;box-shadow:0 1px 3px rgba(16,24,40,.04)!important;overflow:hidden!important}
+.vps-full-width-page>.panel-heading{padding:15px 16px 10px!important}
+.bulk-tools{margin:0 16px 10px!important;border:1px solid #e8edf3!important;border-radius:8px!important;background:#fbfcfe!important}
+.bulk-tools summary{padding:8px 10px!important;font-size:9px!important}
+
+.vps-list-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid #f0f2f5;border-bottom:1px solid #e8edf3;background:#fbfcfe}
+.vps-search-box{display:flex;align-items:center;gap:6px;width:min(300px,100%);height:32px;padding:0 9px;border:1px solid #d8e0ea;border-radius:8px;background:#fff}
+.vps-search-box span{font-size:15px;color:#98a2b3}.vps-search-box input{border:0!important;outline:0!important;box-shadow:none!important;width:100%!important;height:28px!important;padding:0!important;font-size:9.5px!important;background:transparent!important}
+.vps-filter-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.filter-chip{height:28px;padding:0 9px;border:1px solid #dce3ec;border-radius:999px;background:#fff;color:#667085;font-size:8.5px;font-weight:700;cursor:pointer}
+.filter-chip:hover{background:#f2f6fb}.filter-chip.active{border-color:#b8d4ff;background:#eaf3ff;color:#175cd3}
+.vps-visible-count{margin-left:auto;color:#98a2b3;font-size:8.5px;white-space:nowrap}
+.vps-data-row.vps-filter-hidden{display:none!important}
+
+.server-list-wrap{border-radius:0!important}
+.server-list-table thead th{height:36px!important;background:#f8fafc!important;color:#667085!important;font-size:8.5px!important;font-weight:800!important;text-transform:uppercase!important;letter-spacing:.025em!important;border-bottom:1px solid #e5eaf0!important}
+.server-list-table tbody td{border-bottom:1px solid #edf0f4!important;background:#fff!important}
+.server-list-table tbody tr:hover td{background:#fbfdff!important}
+.server-list-table tbody tr:last-child td{border-bottom:0!important}
+.server-list-table th:nth-child(2),.server-list-table td:nth-child(2){width:15%!important}
+.server-list-table th:nth-child(3),.server-list-table td:nth-child(3){width:28%!important}
+.server-list-table th:nth-child(4),.server-list-table td:nth-child(4){width:18%!important}
+.server-list-table th:nth-child(5),.server-list-table td:nth-child(5){width:23%!important}
+.server-list-table th:nth-child(6),.server-list-table td:nth-child(6){width:16%!important}
+.vps-name-line b{font-size:10px!important;color:#101828!important}
+.group-static-badge{background:#f2f4f7!important;color:#475467!important;border-radius:5px!important}
+.ip-line{margin:1px 0!important}.traffic-line{margin-top:3px!important}
+.network-top .badge,.network-cell .toggle-btn{border-radius:999px!important}
+.hostname-line{font-weight:600!important;color:#344054!important}
+.dns-family-select select{border:1px solid #d8e0ea!important;border-radius:6px!important;background:#fff!important}
+.row-manage>summary{border-radius:7px!important;background:#fff!important}
+.soft-badge{border-radius:999px!important}
+
+@media(min-width:1100px){
+ .server-list-table th,.server-list-table td{padding:7px 7px!important}
+ .server-list-table tbody tr{height:66px}
+}
+@media(max-width:899px){
+ .vps-manager-head{padding:14px!important}.vps-add-tabs{display:grid!important;grid-template-columns:1fr 1fr!important}
+ .vps-tab{width:100%!important}
+ .vps-list-toolbar{padding:10px!important}.vps-search-box{width:100%!important}.vps-visible-count{margin-left:0!important}
+ .server-list-table tbody tr{box-shadow:0 1px 3px rgba(16,24,40,.04)}
+}
+</style>
+
+<style>
+/* V8.9.9.35 — mockup-faithful VPS operations page; UI only. */
+.page{max-width:1440px!important;margin:0 auto!important;padding:20px 22px 28px!important}
+.vps-manager-head{padding:22px 24px!important;border-radius:14px!important;border:1px solid #e6ebf2!important;background:#fff!important;box-shadow:0 4px 18px rgba(16,24,40,.04)!important}
+.vps-top-heading h2{font-size:21px!important;line-height:1.2!important}.vps-top-heading .section-subtitle{font-size:12px!important;margin-top:7px!important}
+.vps-manager-head .soft-badge,.vps-full-width-page>.panel-heading .soft-badge{font-size:11px!important;padding:6px 11px!important;background:#f2f6fb!important;color:#344054!important}
+.vps-add-tabs{gap:14px!important;margin-top:18px!important}.vps-tab{height:45px!important;padding:0 19px!important;border-radius:9px!important;font-size:14px!important;border-color:#d3dce8!important}.vps-tab.active{background:#1677ff!important;box-shadow:0 7px 15px rgba(22,119,255,.18)!important}
+.vps-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px}.vps-kpi{min-height:104px;border:1px solid #e4eaf1;border-radius:13px;background:#fff;box-shadow:0 4px 16px rgba(16,24,40,.04);padding:18px 20px;display:flex;align-items:center;justify-content:space-between}.vps-kpi span{display:block;font-size:14px;font-weight:700;color:#344054}.vps-kpi strong{display:block;font-size:30px;line-height:1;margin:9px 0 7px;color:#101828}.vps-kpi small{font-size:11px;color:#475467}.vps-kpi .green{color:#08ad4d}.vps-kpi .red{color:#ef2525}.vps-kpi .orange{color:#ff6b16}.kpi-icon{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:27px}.kpi-icon.total{color:#1677ff;background:#edf4ff}.kpi-icon.blocked{color:#ff7a1a;background:#fff2e9}.mini-wave{font-size:62px;line-height:1;transform:rotate(-8deg);font-weight:300}.greenwave{color:#08ad4d}.redwave{color:#ff3030}
+.vps-full-width-page{margin-top:18px!important;border-radius:14px!important;border:1px solid #e5eaf1!important;background:#fff!important;overflow:visible!important;box-shadow:0 4px 18px rgba(16,24,40,.05)!important;padding:16px 18px 0!important}.legacy-bulk-tools{display:none!important}
+.ops-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:13px}.bulk-action-box,.ops-search{display:flex;align-items:center;gap:10px}.bulk-action-box select{width:220px;height:38px;border:1px solid #d4dce7;border-radius:8px;background:#fff;padding:0 12px;font-size:12px;color:#344054}.mock-primary{height:38px;padding:0 20px;border:0;border-radius:8px;background:#1677ff;color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 10px rgba(22,119,255,.17)}.bulk-action-box>span{font-size:11px;color:#475467}.ops-search{margin-left:auto}.vps-search-box{width:420px!important;height:38px!important;border-radius:8px!important}.vps-search-box input{font-size:12px!important}.square-filter,.filter-menu-btn{height:38px;border:1px solid #d4dce7;border-radius:8px;background:#fff;color:#344054;font-size:12px;font-weight:650}.square-filter{width:40px}.filter-menu-btn{padding:0 14px}
+.status-filter-row{display:flex;justify-content:flex-end;align-items:center;gap:14px;position:relative;margin:0 0 14px}.filter-chip{height:35px!important;padding:0 16px!important;border-radius:8px!important;font-size:11px!important;background:#f7f9fc!important;border-color:#e2e8f0!important;color:#344054!important}.filter-chip b{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;margin-left:8px;border-radius:999px;background:#fff;color:#475467}.filter-chip.active{background:#edf4ff!important;border-color:#b9d4ff!important;color:#1265df!important}.filter-chip[data-filter="online"]{color:#079447!important}.filter-chip[data-filter="china-on"]{background:#eefbf5!important;color:#079447!important}.extra-filter-menu{position:absolute;right:0;top:42px;z-index:30;width:155px;padding:7px;background:#fff;border:1px solid #e1e7ef;border-radius:9px;box-shadow:0 12px 30px rgba(16,24,40,.14)}.extra-filter-menu button{display:block;width:100%;border:0;background:#fff;padding:8px 10px;text-align:left;border-radius:6px;font-size:11px}.extra-filter-menu button:hover{background:#f4f7fb}
+.vps-group-tables{display:grid;gap:18px}.vps-group-section{border:1px solid #e1e7ef;border-radius:10px;background:#fff;overflow:visible}.vps-group-heading{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid #e8edf3;background:#fbfcfe;border-radius:10px 10px 0 0}.vps-group-heading h3{margin:0;font-size:14px;color:#101828}.vps-group-heading span{display:block;margin-top:3px;font-size:10px;color:#667085}.vps-group-count{font-size:11px;color:#175cd3;background:#edf4ff;padding:5px 9px;border-radius:999px}.vps-group-section.vps-group-hidden{display:none!important}.vps-group-section .server-list-wrap{border:0!important;border-radius:0 0 9px 9px!important}
+.server-list-wrap{border:1px solid #e1e7ef!important;border-radius:9px!important;overflow:hidden!important}.server-list-table{table-layout:fixed!important}.server-list-table thead th{height:42px!important;background:#f8fafc!important;font-size:11px!important;color:#344054!important;text-transform:none!important;letter-spacing:0!important;padding:0 14px!important}.server-list-table tbody tr{height:94px!important}.server-list-table tbody td{padding:10px 14px!important;font-size:11.5px!important;vertical-align:middle!important}.server-list-table th:nth-child(2),.server-list-table td:nth-child(2){width:17%!important}.server-list-table th:nth-child(3),.server-list-table td:nth-child(3){width:31%!important}.server-list-table th:nth-child(4),.server-list-table td:nth-child(4){width:16%!important}.server-list-table th:nth-child(5),.server-list-table td:nth-child(5){width:20%!important}.server-list-table th:nth-child(6),.server-list-table td:nth-child(6){width:16%!important}.vps-name-line{display:flex!important;align-items:center!important;gap:9px!important}.vps-name-line b{font-size:13px!important}.server-dot{width:9px;height:9px;border-radius:50%;background:#98a2b3;flex:0 0 auto}.server-dot.online{background:#12b76a}.server-dot.offline{background:#f04438}.group-static-badge{font-size:11px!important;background:transparent!important;padding:0!important;color:#344054!important}.sub-id{font-size:9.5px!important;color:#667085!important}.ip-line{display:flex!important;align-items:center!important;gap:10px!important;margin:3px 0!important}.family-chip{min-width:38px!important;text-align:center!important;padding:3px 7px!important;border-radius:5px!important;font-size:10px!important;font-weight:700!important}.family-chip.v4{background:#e8f1ff!important;color:#0b63e5!important}.family-chip.v6{background:#f0eaff!important;color:#6938ef!important}.mono-ip{font-size:11.5px!important;color:#1d2939!important}.traffic-line{font-size:11px!important;color:#344054!important;margin-top:6px!important}.traffic-label{margin-right:8px}.network-top{display:block!important}.network-top>.badge,.network-top form{display:inline-block!important;vertical-align:middle}.network-top .badge,.network-top .toggle-btn{font-size:9px!important;padding:3px 7px!important;border-radius:5px!important}.china-state-line{font-size:10.5px!important;margin-top:3px!important}.port-form{font-size:10.5px!important;margin-top:2px!important}.port-form select{height:23px!important;border-radius:5px!important}.hostname-line{font-size:11.5px!important;margin-bottom:4px!important}.dns-state-main{font-size:10.5px!important;margin-bottom:5px!important}.dns-family-select select{height:30px!important;min-width:112px!important;padding:0 8px!important;border-radius:6px!important;font-size:10.5px!important}.manage-cell{text-align:center!important}.row-manage{display:inline-block!important}.row-manage>summary{height:36px!important;min-width:106px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;border:1px solid #84b5ff!important;border-radius:7px!important;color:#0867e8!important;background:#fff!important;font-size:11px!important;font-weight:700!important;list-style:none!important}.row-manage>summary::-webkit-details-marker{display:none}.play-icon{font-size:10px}.row-manage>summary:after{content:none!important;display:none!important}
+.vps-pagination{height:68px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;font-size:11px;color:#344054}.page-size select{height:34px;margin:0 8px;border:1px solid #d5dde8;border-radius:7px;padding:0 9px;background:#fff}.page-summary{text-align:center}.page-buttons{display:flex;justify-content:flex-end;gap:7px}.page-buttons button{width:34px;height:34px;border:1px solid #d5dde8;border-radius:7px;background:#fff;color:#344054;font-size:11px}.page-buttons button.active{background:#1677ff;border-color:#1677ff;color:#fff}.page-buttons button:disabled{opacity:.4}.vps-data-row.vps-page-hidden{display:none!important}
+.sidebar-quick-stats{margin:18px 14px 14px;padding:14px;border:1px solid rgba(255,255,255,.12);border-radius:9px;color:#fff}.sidebar-quick-stats>strong{display:block;font-size:11px;margin-bottom:12px}.sidebar-quick-stats>div{display:flex;justify-content:space-between;align-items:center;margin:9px 0;font-size:10.5px}.sidebar-quick-stats span{display:flex;align-items:center;gap:8px}.sidebar-quick-stats .dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#2f80ed}.sidebar-quick-stats .online{background:#12b76a}.sidebar-quick-stats .offline{background:#ff9b2f}.sidebar-quick-stats .china{background:#8bd3b0}.sidebar-quick-stats .chinaoff{background:#9ee8ff}.sidebar-quick-stats .blocked{background:#ff3040}
+@media(max-width:1100px){.vps-kpi-grid{grid-template-columns:repeat(2,1fr)}.ops-toolbar{align-items:stretch;flex-direction:column}.ops-search{margin-left:0}.vps-search-box{width:100%!important}.status-filter-row{justify-content:flex-start;overflow:auto}.server-list-table tbody tr{height:auto!important}.vps-pagination{grid-template-columns:1fr;gap:10px;height:auto;padding:14px 0}.page-summary{text-align:left}.page-buttons{justify-content:flex-start}}
+@media(max-width:700px){.vps-kpi-grid{grid-template-columns:1fr}.bulk-action-box,.ops-search{flex-wrap:wrap}.bulk-action-box select{width:100%}.vps-add-tabs{display:grid!important;grid-template-columns:1fr 1fr!important}.status-filter-row{gap:7px}.filter-chip{white-space:nowrap}.sidebar-quick-stats{display:none}}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const rows=[...document.querySelectorAll('details.row-manage')];
+ rows.forEach(d=>d.addEventListener('toggle',()=>{if(d.open)rows.forEach(o=>{if(o!==d)o.open=false;});}));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')rows.forEach(d=>d.open=false);});
+});
+</script>
+
+
+<style>
+/* V8.9.9.35 — one management trigger only: three-dot button. */
+.server-list-table .manage-cell{overflow:visible!important;text-align:center!important}
+.server-list-table .row-manage{display:inline-block!important;width:auto!important;min-width:0!important;position:static!important;white-space:nowrap!important}
+.server-list-table .row-manage>summary.manage-kebab{
+display:inline-flex!important;align-items:center!important;justify-content:center!important;
+width:38px!important;min-width:38px!important;height:34px!important;margin:0!important;padding:0!important;
+box-sizing:border-box!important;border:1px solid #d7e0eb!important;border-radius:7px!important;
+background:#fff!important;color:#344054!important;font-size:20px!important;font-weight:700!important;
+line-height:1!important;list-style:none!important;cursor:pointer!important}
+.server-list-table .row-manage>summary.manage-kebab::-webkit-details-marker{display:none!important}
+.server-list-table .row-manage>summary.manage-kebab:after{content:none!important;display:none!important}
+.server-list-table .row-manage>summary.manage-kebab:hover,
+.server-list-table .row-manage[open]>summary.manage-kebab{background:#f2f6fb!important;border-color:#b8c5d6!important}
+@media(max-width:899px){
+.server-list-table .row-manage{display:block!important;width:100%!important}
+.server-list-table .row-manage>summary.manage-kebab{width:42px!important;min-width:42px!important;height:36px!important;margin-left:auto!important}}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function copyInstall(btn,id){
+  const r=await fetch(`/servers/${id}/install-command`,{cache:'no-store'});
+  if(!r.ok){alert(await r.text());return}
+  const t=await r.text();
+  await navigator.clipboard.writeText(t);
+  const o=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=o,1200);
+}
+(function(){
+  const tabs=[...document.querySelectorAll('.vps-tab[data-target]')];
+  const panels=[...document.querySelectorAll('.vps-add-panel')];
+  function closeAll(){
+    panels.forEach(p=>p.classList.add('hidden'));
+    tabs.forEach(t=>t.classList.remove('active'));
+    if(location.hash==='#add-single'||location.hash==='#add-bulk') history.replaceState(null,'',location.pathname+location.search);
+  }
+  function toggle(id,btn){
+    const panel=document.getElementById(id);
+    const wasOpen=panel && !panel.classList.contains('hidden');
+    closeAll();
+    if(panel && !wasOpen){
+      panel.classList.remove('hidden');
+      btn.classList.add('active');
+      history.replaceState(null,'','#'+id);
+      panel.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+  }
+  tabs.forEach(btn=>btn.addEventListener('click',()=>toggle(btn.dataset.target,btn)));
+  closeAll();
+  if(location.hash==='#add-bulk'){
+    const b=tabs.find(x=>x.dataset.target==='add-bulk'); if(b) toggle('add-bulk',b);
+  }else if(location.hash==='#add-single'){
+    const b=tabs.find(x=>x.dataset.target==='add-single'); if(b) toggle('add-single',b);
+  }
+})();
+
+(function(){
+  const search=document.getElementById('vpsSearch');
+  const chips=[...document.querySelectorAll('.filter-chip')];
+  const extra=[...document.querySelectorAll('#extraFilterMenu [data-filter]')];
+  const rows=[...document.querySelectorAll('.vps-data-row')];
+  const pageSize=document.getElementById('pageSize');
+  const summary=document.getElementById('pageSummary');
+  const buttons=document.getElementById('pageButtons');
+  const extraMenu=document.getElementById('extraFilterMenu');
+  let filter='all', page=1;
+  function matches(row,q){
+    const text=[...row.querySelectorAll('td:not(.manage-cell)')].map(td=>td.innerText).join(' ').toLowerCase();
+    const status=(row.dataset.status||'').toLowerCase(), family=(row.dataset.family||'none').toLowerCase();
+    const blocked=row.dataset.blocked==='1', china=row.dataset.china||'off';
+    let hit=filter==='all'||(filter==='online'&&status==='online')||(filter==='offline'&&status==='offline')||(filter==='china-on'&&china==='on')||(filter==='china-off'&&china==='off')||(filter==='a'&&family==='a')||(filter==='aaaa'&&family==='aaaa')||(filter==='none'&&family==='none')||(filter==='blocked'&&blocked);
+    return hit && (!q || text.includes(q));
+  }
+  function render(){
+    const q=(search?.value||'').trim().toLowerCase();
+    const filtered=rows.filter(r=>matches(r,q));
+    const showAll=(pageSize?.value||'all')==='all';
+    const size=showAll ? Math.max(1,filtered.length) : parseInt(pageSize?.value||'10',10);
+    const pages=showAll ? 1 : Math.max(1,Math.ceil(filtered.length/size));
+    if(page>pages) page=pages;
+    const start=showAll ? 0 : (page-1)*size, end=showAll ? filtered.length : Math.min(start+size,filtered.length);
+    rows.forEach(r=>{r.classList.toggle('vps-filter-hidden',!filtered.includes(r));r.classList.remove('vps-page-hidden');});
+    filtered.forEach((r,i)=>r.classList.toggle('vps-page-hidden',i<start||i>=end));
+    document.querySelectorAll('.vps-group-section').forEach(sec=>{const visible=[...sec.querySelectorAll('.vps-data-row')].some(r=>!r.classList.contains('vps-filter-hidden')&&!r.classList.contains('vps-page-hidden'));sec.classList.toggle('vps-group-hidden',!visible);});
+    if(summary) summary.textContent=`Hiển thị ${filtered.length?start+1:0} - ${end} / ${filtered.length} VPS`;
+    if(buttons){
+      buttons.innerHTML='';
+      buttons.style.display=showAll?'none':'';
+      if(!showAll){
+        const mk=(label,p,disabled,active)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.classList.toggle('active',active);b.onclick=()=>{page=p;render();};buttons.appendChild(b);};
+        mk('‹',Math.max(1,page-1),page===1,false);
+        let a=Math.max(1,page-2), z=Math.min(pages,a+4); a=Math.max(1,z-4);
+        for(let p=a;p<=z;p++) mk(String(p),p,false,p===page);
+        mk('›',Math.min(pages,page+1),page===pages,false);
+      }
+    }
+  }
+  search?.addEventListener('input',()=>{page=1;render();});
+  pageSize?.addEventListener('change',()=>{page=1;render();});
+  function setFilter(v,btn){filter=v;page=1;chips.forEach(x=>x.classList.remove('active'));if(btn?.classList.contains('filter-chip'))btn.classList.add('active');render();}
+  chips.forEach(c=>c.addEventListener('click',()=>setFilter(c.dataset.filter||'all',c)));
+  extra.forEach(c=>c.addEventListener('click',()=>{setFilter(c.dataset.filter,c);extraMenu?.classList.add('hidden');}));
+  document.getElementById('filterMenuBtn')?.addEventListener('click',()=>extraMenu?.classList.toggle('hidden'));
+  document.getElementById('quickFilterToggle')?.addEventListener('click',()=>search?.focus());
+  const urlFilter=new URLSearchParams(location.search).get('filter');
+  if(urlFilter && ['all','online','offline','china-on','china-off','a','aaaa','none','blocked'].includes(urlFilter)){
+    const btn=[...chips,...extra].find(x=>x.dataset.filter===urlFilter);
+    setFilter(urlFilter,btn);
+  }else{
+    render();
+  }
+  window.vpsRerender=render;
+})();
+
+function syncBulkSelections(){
+  const ids=[...document.querySelectorAll('.vps-select:checked')].map(x=>x.value);
+  document.querySelectorAll('.selected-ids').forEach(box=>{
+    box.innerHTML='';
+    ids.forEach(id=>{
+      const i=document.createElement('input');
+      i.type='hidden'; i.name='server_ids'; i.value=id; box.appendChild(i);
+    });
+  });
+}
+document.querySelectorAll('.vps-select').forEach(x=>x.addEventListener('change',()=>{syncBulkSelections();updateSelectedCount();}));
+function updateSelectedCount(){const n=document.querySelectorAll('.vps-select:checked').length;const el=document.getElementById('selectedVpsCount');if(el)el.textContent=n;}
+document.querySelectorAll('.select-group-vps').forEach(all=>all.addEventListener('change',()=>{const section=all.closest('.vps-group-section');if(!section)return;section.querySelectorAll('.vps-data-row:not(.vps-filter-hidden):not(.vps-page-hidden) .vps-select').forEach(x=>x.checked=all.checked);syncBulkSelections();updateSelectedCount();}));
+document.getElementById('mockBulkRun')?.addEventListener('click',()=>{
+  syncBulkSelections(); updateSelectedCount();
+  if(!document.querySelector('.vps-select:checked')){alert('Hãy tích ít nhất 1 VPS.');return;}
+  const map={test:'bulkTestForm',install:'bulkInstallForm',update:'bulkAgentUpdateForm','dns-off':'bulkDnsRemoveForm','dns-on':'bulkDnsResumeForm'};
+  const v=document.getElementById('mockBulkAction')?.value, id=map[v];
+  if(!id){alert('Hãy chọn hành động.');return;}
+  const f=document.getElementById(id); if(f) f.requestSubmit();
+});
+document.querySelectorAll('#bulkTestForm,#bulkInstallForm,#bulkAgentUpdateForm,#bulkDnsRemoveForm,#bulkDnsResumeForm').forEach(f=>f.addEventListener('submit',e=>{
+  syncBulkSelections();
+  if(!document.querySelector('.vps-select:checked')){e.preventDefault();alert('Hãy tích ít nhất 1 VPS.');}
+}));
+
+
+const batchId = new URLSearchParams(location.search).get('batch');
+let batchTimer = null;
+const batchDismissKey = batchId ? `relay_batch_dismissed_${batchId}` : '';
+
+function batchWasDismissed(){
+  if(!batchDismissKey) return false;
+  try{return localStorage.getItem(batchDismissKey)==='1';}catch(e){return false;}
+}
+function dismissBatchProgress(){
+  const box=document.getElementById('batchProgress');
+  if(box) box.classList.add('hidden');
+  try{if(batchDismissKey) localStorage.setItem(batchDismissKey,'1');}catch(e){}
+  if(batchTimer){clearInterval(batchTimer);batchTimer=null;}
+}
+const batchDismissBtn=document.getElementById('batchDismiss');
+if(batchDismissBtn){
+  batchDismissBtn.addEventListener('click',dismissBatchProgress);
+}
+
+function jobLabel(j){
+  const st=j.effective_status || j.status;
+  const action=j.requested_action || j.action;
+  if(st==='BUSY'){
+    const busy=j.busy_by_action==='INSTALL' ? 'ĐANG CÀI' : (j.busy_by_action==='UPDATE_AGENT' ? 'ĐANG CẬP NHẬT AGENT' : 'ĐANG TEST');
+    return `BẬN · ${busy}`;
+  }
+  if(st==='PENDING') return 'CHỜ';
+  if(st==='RUNNING') return action==='TEST_SSH' ? 'ĐANG TEST' : (action==='UPDATE_AGENT' ? 'ĐANG CẬP NHẬT AGENT' : 'ĐANG CÀI');
+  if(st==='SUCCESS') return action==='TEST_SSH' ? 'SSH OK' : (action==='UPDATE_AGENT' ? 'AGENT OK' : 'CÀI OK');
+  if(st==='ERROR') return action==='TEST_SSH' ? 'SSH LỖI' : (action==='UPDATE_AGENT' ? 'AGENT LỖI' : 'CÀI LỖI');
+  return st;
+}
+function jobClass(st){ return String(st||'').toLowerCase(); }
+
+async function refreshServerRow(serverId){
+  try{
+    const r=await fetch(`/api/remote-jobs/server/${serverId}`,{cache:'no-store'});
+    if(!r.ok) return;
+    const d=await r.json();
+    const cell=document.getElementById(`ssh-status-${serverId}`);
+    if(!cell) return;
+
+    const live=cell.querySelector('.live-job-status');
+    const old=cell.querySelector('.latest-job-status');
+
+    if(d.active){
+      if(live){
+        live.className=`job-pill live-job-status ${jobClass(d.active.status)}`;
+        live.textContent=d.active.label;
+        live.title=d.active.message || '';
+      }
+      return;
+    }
+
+    // No active job anymore. Replace BUSY/live state with latest real result.
+    if(live) live.remove();
+    if(old){
+      old.classList.remove('hidden-by-live');
+      if(d.latest){
+        old.className=`job-pill latest-job-status ${jobClass(d.latest.status)}`;
+        old.textContent=d.latest.label;
+        old.title=d.latest.message || '';
+      }
+    }else if(d.latest){
+      const actions=cell.querySelector('.ssh-cell-actions');
+      if(actions){
+        const badge=document.createElement('span');
+        badge.className=`job-pill latest-job-status ${jobClass(d.latest.status)}`;
+        badge.textContent=d.latest.label;
+        badge.title=d.latest.message || '';
+        actions.prepend(badge);
+      }
+    }
+  }catch(e){}
+}
+
+function updateRowJob(j){
+  const cell=document.getElementById(`ssh-status-${j.server_id}`);
+  if(!cell) return;
+
+  // Hide the old persisted result while the live state is being shown.
+  cell.querySelectorAll('.latest-job-status').forEach(x=>x.classList.add('hidden-by-live'));
+
+  let badge=cell.querySelector('.live-job-status');
+  if(!badge){
+    badge=document.createElement('span');
+    badge.className='job-pill live-job-status';
+    const actions=cell.querySelector('.ssh-cell-actions');
+    if(actions) actions.prepend(badge); else cell.prepend(badge);
+  }
+
+  const st=j.effective_status || j.status;
+  badge.className=`job-pill live-job-status ${jobClass(st)}`;
+  badge.textContent=jobLabel(j);
+  if(st==='BUSY'){
+    badge.title=`Yêu cầu ${j.requested_action}, nhưng VPS đang bận bởi ${j.busy_by_action}. Không tạo job chồng.`;
+  }else{
+    badge.title=j.message || '';
+  }
+}
+
+async function pollBatch(){
+  if(!batchId || batchWasDismissed()) return;
+  try{
+    const r=await fetch(`/api/remote-jobs/batch/${batchId}`,{cache:'no-store'});
+    if(!r.ok) return;
+    const d=await r.json();
+    const c=d.counts;
+    const box=document.getElementById('batchProgress');
+    const dismissBtn=document.getElementById('batchDismiss');
+    box.classList.remove('hidden');
+    if(dismissBtn) dismissBtn.classList.add('hidden');
+    if(!c.total){
+      document.getElementById('batchTitle').textContent='Không có job trong batch';
+      document.getElementById('batchSummary').textContent='Không có VPS hợp lệ để theo dõi.';
+      if(batchTimer){clearInterval(batchTimer);batchTimer=null;}
+      return;
+    }
+    const action=d.jobs[0]?.action || 'JOB';
+    document.getElementById('batchTitle').textContent = action==='TEST_SSH' ? 'Test SSH hàng loạt' : (action==='UPDATE_AGENT' ? 'Cập nhật Agent hàng loạt' : 'Cài từ xa hàng loạt');
+    document.getElementById('batchSummary').textContent =
+      `${d.done}/${c.total} hoàn thành — ${c.success} OK — ${c.error} lỗi — ${c.busy} bận — ${c.running} đang chạy — ${c.pending} chờ`;
+    document.getElementById('bpSuccess').textContent=c.success;
+    document.getElementById('bpError').textContent=c.error;
+    document.getElementById('bpBusy').textContent=c.busy;
+    document.getElementById('bpRunning').textContent=c.running;
+    document.getElementById('bpPending').textContent=c.pending;
+    document.getElementById('batchProgressBar').style.width=(c.total ? Math.round(d.done*100/c.total) : 0)+'%';
+
+    const list=document.getElementById('batchJobList');
+    list.innerHTML='';
+    d.jobs.forEach(j=>{
+      updateRowJob(j);
+      if((j.effective_status || j.status)==='BUSY' && !j.busy_job_active){
+        refreshServerRow(j.server_id);
+      }
+      const a=document.createElement('a');
+      a.className=`batch-job-item ${jobClass(j.effective_status || j.status)}`;
+      a.href=j.log_id ? `/remote-installs/${j.log_id}` : '/remote-jobs';
+      a.innerHTML=`<b>${j.server_name || ('VPS '+j.server_id)}</b><span>${jobLabel(j)}</span>`;
+      list.appendChild(a);
+    });
+
+    if(d.complete){
+      document.getElementById('batchTitle').textContent =
+        (action==='TEST_SSH' ? 'Test SSH hàng loạt' : (action==='UPDATE_AGENT' ? 'Cập nhật Agent hàng loạt' : 'Cài từ xa hàng loạt')) + ' — HOÀN TẤT';
+      if(dismissBtn) dismissBtn.classList.remove('hidden');
+
+      // If BUSY entries are caused by old jobs that are still PENDING/RUNNING,
+      // keep polling only for UI freshness. The requested batch is already done,
+      // but rows should automatically leave BẬN when those old jobs finish.
+      if(!d.watch_busy){
+        if(batchTimer){clearInterval(batchTimer);batchTimer=null;}
+      }
+    }
+  }catch(e){}
+}
+if(batchId && !batchWasDismissed()){
+  pollBatch();
+  batchTimer=setInterval(pollBatch,2000);
+}
+
+</script>
+{% endblock %}

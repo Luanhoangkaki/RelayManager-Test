@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block page_title %}Chi tiết cài đặt từ xa{% endblock %}
+{% block content %}
+<section class="panel page-panel">
+  <div class="panel-heading split">
+    <div>
+      <h2>Log #{{log.id}} · {{log.server_name}}</h2>
+      <p class="section-subtitle">{{log.created_at}}</p>
+    </div>
+    <span class="badge {{'online' if log.status=='SUCCESS' else 'offline'}}">{{log.status}}</span>
+  </div>
+
+  <div class="install-log-meta">
+    <div><b>VPS ID</b><span>{{log.server_id or '-'}}</span></div>
+    <div><b>Exit code</b><span>{{log.exit_code if log.exit_code is not none else '-'}}</span></div>
+  </div>
+
+  <h3 class="log-heading">STDOUT</h3>
+  <pre class="remote-log-box">{{log.stdout or '(trống)'}}</pre>
+
+  <h3 class="log-heading">STDERR</h3>
+  <pre class="remote-log-box error">{{log.stderr or '(trống)'}}</pre>
+
+  <div class="form-actions">
+    <a class="primary-btn" href="/remote-installs">← Danh sách log</a>
+    <a class="outline-small" href="/servers">Về VPS</a>
+  </div>
+</section>
+{% endblock %}

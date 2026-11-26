@@ -1,0 +1,91 @@
+{% extends "base.html" %}{% block page_title %}Cài đặt hệ thống{% endblock %}{% block content %}
+<form method="post" class="settings-form"><input type="hidden" name="action" value="save">
+<section class="panel page-panel" id="system"><div class="panel-heading"><h2>Cài đặt hệ thống</h2></div><div class="settings-grid"><div><label>Tên Panel</label><input name="panel_name" value="{{settings.panel_name}}"></div><div><label>URL Panel</label><input name="panel_url" value="{{settings.panel_url}}"></div></div></section>
+<section class="panel page-panel mt" id="dns-auto-failover">
+  <div class="panel-heading"><h2>DNS Tự Động</h2></div>
+  <label class="switch-line"><input type="checkbox" name="dns_auto_failover_enabled" {% if settings.dns_auto_failover_enabled %}checked{% endif %}><span>DNS Tự Động</span></label>
+  <p class="form-note">Tự động chuyển sang VPS khác khi VPS đang sử dụng bị OFFLINE. Tắt khi cần khởi động lại VPS hoặc thay đổi IP.</p>
+</section>
+<section class="panel page-panel mt">
+  <div class="panel-heading"><h2>China Check</h2></div>
+
+  <label class="switch-line"><input type="checkbox" name="china_target_pool_enabled" {% if settings.china_target_pool_enabled %}checked{% endif %}><span>Bật VPS tự kiểm tra kết nối nội địa</span></label>
+  <p class="form-note">Mỗi VPS sẽ ưu tiên IP kiểm tra đang hoạt động. Nếu IP đó lỗi, VPS tự thử IP tiếp theo trong danh sách trước khi tính một lần FAIL.</p>
+
+  <div class="settings-grid">
+    <div>
+      <label>Phương thức kiểm tra</label>
+      <select name="china_target_mode">
+        <option value="auto" {% if (settings.china_target_mode or 'auto')=='auto' %}selected{% endif %}>AUTO (ICMP → TCP dự phòng)</option>
+        <option value="icmp" {% if settings.china_target_mode=='icmp' %}selected{% endif %}>ICMP Ping (không dùng port)</option>
+        <option value="tcp" {% if settings.china_target_mode=='tcp' %}selected{% endif %}>TCP (dùng port)</option>
+      </select>
+    </div>
+    <div>
+      <label>Chu kỳ kiểm tra (giây)</label>
+      <input type="number" name="china_target_interval" min="5" max="300" value="{{settings.china_target_interval or 15}}">
+    </div>
+    <div>
+      <label>Timeout mỗi IP (giây)</label>
+      <input type="number" name="china_target_timeout" min="1" max="10" value="{{settings.china_target_timeout or 3}}">
+    </div>
+    <div>
+      <label>FAIL liên tiếp → BLOCKED</label>
+      <input type="number" name="china_target_fail_threshold" min="1" max="10" value="{{settings.china_target_fail_threshold or 3}}">
+    </div>
+    <div>
+      <label>OK liên tiếp để phục hồi DNS</label>
+      <input type="number" name="china_target_recover_threshold" min="1" max="10" value="{{settings.china_target_recover_threshold or 2}}">
+    </div>
+    <div>
+      <label>Không có report → STALE (giây)</label>
+      <input type="number" name="china_target_stale_seconds" min="60" max="600" value="{{settings.china_target_stale_seconds or 120}}">
+      <p class="form-note">Hệ thống tự ép STALE tối thiểu = 2 × chu kỳ kiểm tra (và không thấp hơn 60 giây).</p>
+    </div>
+  </div>
+
+  <div class="settings-grid" style="margin-top:12px">
+    <div>
+      <label>IP nội địa IPv4</label>
+      <textarea name="china_target_pool_v4" rows="8" class="china-target-textarea" placeholder="17.253.144.10&#10;17.253.144.10|443&#10;17.248.201.65|443">{{settings.china_target_pool_v4 or ''}}</textarea>
+      <p class="form-note">Chỉ nhập IPv4. Nhóm DNS <b>A</b> sẽ tự dùng danh sách này để China Check IPv4.</p>
+    </div>
+    <div>
+      <label>IP nội địa IPv6</label>
+      <textarea name="china_target_pool_v6" rows="8" class="china-target-textarea" placeholder="240e:xxxx:xxxx::1&#10;240e:xxxx:xxxx::1|443">{{settings.china_target_pool_v6 or ''}}</textarea>
+      <p class="form-note">Chỉ nhập IPv6. Nhóm DNS <b>AAAA</b> sẽ tự dùng danh sách này để China Check IPv6.</p>
+    </div>
+  </div>
+  <p class="form-note">Mỗi dòng một IP. Với <b>ICMP</b> chỉ cần IP; với <b>TCP/AUTO</b> có thể dùng <b>IP</b> hoặc <b>IP|PORT</b>. Hai danh sách hoạt động độc lập; IPv4 không được dùng cho AAAA và IPv6 không được dùng cho A.</p>
+  <p class="form-note">Có thể kéo góc dưới bên phải của từng ô để chỉnh <b>chiều ngang và chiều dọc</b> khi cần.</p>
+
+  <hr style="margin:18px 0;border:0;border-top:1px solid #e5e7eb">
+
+  <label class="switch-line"><input type="checkbox" name="china_probe_enabled" {% if settings.china_probe_enabled %}checked{% endif %}><span>Bật China Probe bên ngoài (tùy chọn, chạy song song)</span></label>
+  <p class="form-note">Probe bên ngoài và VPS tự kiểm tra có thể chạy đồng thời. Chỉ cần một cơ chế báo BLOCKED thì DNS giữ OFF.</p>
+  <div class="settings-grid">
+    <div><label>Danh sách port AUTO</label><input name="china_probe_auto_ports" value="{{settings.china_probe_auto_ports or '443,80,22'}}"></div>
+    <div><label>FAIL liên tiếp → BLOCKED</label><input name="china_probe_fail_threshold" value="{{settings.china_probe_fail_threshold or 3}}"></div>
+    <div><label>OK liên tiếp để phục hồi DNS</label><input name="china_probe_recover_threshold" value="{{settings.china_probe_recover_threshold or 3}}"></div>
+  </div>
+</section>
+<section class="panel page-panel mt" id="traffic-data-check">
+  <div class="panel-heading"><h2>Check dữ liệu / Traffic</h2></div>
+  <label class="switch-line"><input type="checkbox" name="traffic_data_check_enabled" {% if settings.traffic_data_check_enabled %}checked{% endif %}><span>Bật theo dõi dữ liệu và chu kỳ quota</span></label>
+  <p class="form-note"><b>Múi giờ cố định: Việt Nam (UTC+7).</b> Chỉ khi nút này BẬT hệ thống mới cộng traffic và tự reset bộ đếm theo lịch bên dưới. Traffic relay được tính RX + TX trên interface route mặc định; 1 GB quota = 1024³ bytes. Chức năng này không tự thêm/xóa DNS.</p>
+  <div class="settings-grid">
+    <div><label>Ngày reset hàng tháng</label><input type="number" min="1" max="31" name="traffic_reset_day" value="{{settings.traffic_reset_day or 1}}"></div>
+    <div><label>Giờ reset (giờ Việt Nam)</label><input type="time" name="traffic_reset_time" value="{{settings.traffic_reset_time or '11:00'}}"></div>
+    <div><label>Chờ an toàn sau giờ reset (phút)</label><input type="number" min="0" max="1440" name="traffic_reset_grace_minutes" value="{{settings.traffic_reset_grace_minutes if settings.traffic_reset_grace_minutes is not none else 30}}"></div>
+  </div>
+  <p class="form-note">Mặc định hiện tại: ngày 1 lúc 11:00, chờ 30 phút → chu kỳ mới có hiệu lực khoảng 11:30 giờ Việt Nam.</p>
+</section>
+<section class="panel page-panel mt" id="traffic-rotation-master">
+  <div class="panel-heading"><h2>Traffic Rotation - Khóa an toàn</h2></div>
+  <label class="switch-line"><input type="checkbox" name="traffic_rotation_master_enabled" {% if settings.traffic_rotation_master_enabled %}checked{% endif %}><span>BẬT khóa tổng Traffic Rotation / reboot đầu tháng</span></label>
+  <p class="form-note"><b>Giữ TẮT trong giai đoạn này.</b> Check dữ liệu hoạt động độc lập với Rotation. Khi khóa này TẮT, hệ thống vẫn cộng/reset traffic và đánh dấu HẾT DỮ LIỆU nhưng KHÔNG tạo handoff chỉ vì hết quota. Offline/China/IP safety vẫn hoạt động độc lập.</p>
+</section>
+<section class="panel page-panel mt" id="nyanpass"><div class="panel-heading"><h2>Cấu hình Nyanpass</h2></div><textarea name="nyanpass_command" rows="6">{{nyanpass_command}}</textarea></section>
+<div class="save-bar"><button class="primary-btn">Lưu tất cả cấu hình</button></div></form>
+<section class="panel page-panel mt"><div class="panel-heading"><h2>Thao tác Cloudflare</h2></div><div class="inline-actions"><form method="post"><input type="hidden" name="action" value="test_cf"><button class="primary-btn">Kiểm tra kết nối Cloudflare</button></form><form method="post"><input type="hidden" name="action" value="sync_cf"><button class="secondary-btn">Đồng bộ DNS ngay</button></form></div></section>
+{% endblock %}

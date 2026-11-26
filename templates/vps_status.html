@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Trạng Thái VPS · {{ panel_name }}{% endblock %}
+{% block page_title %}Trạng Thái VPS{% endblock %}
+{% block content %}
+<style>
+.vs-page{display:grid;gap:15px}.vs-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.vs-head p{margin:0;color:#667085;font-size:11px}.vs-live{display:flex;align-items:center;gap:7px;color:#667085;font-size:10px}.vs-live i{width:7px;height:7px;border-radius:50%;background:#12b76a;box-shadow:0 0 0 3px #e9f9f0}.vs-group{background:#fff;border:1px solid #e5eaf1;border-radius:12px;box-shadow:0 3px 12px rgba(16,24,40,.035);overflow:hidden}.vs-group-head{min-height:55px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #edf1f5}.vs-group-title{display:flex;align-items:baseline;gap:9px}.vs-group-title h2{margin:0;font-size:13px;color:#101828}.vs-group-title span{font-size:9px;color:#98a2b3}.vs-counts{display:flex;gap:12px;font-size:9px;font-weight:700}.vs-counts .on{color:#079455}.vs-counts .off{color:#d92d20}.vs-wrap{overflow-x:auto}.vs-table{width:100%;border-collapse:collapse;min-width:760px}.vs-table th{height:36px;padding:0 15px;background:#fafbfc;border-bottom:1px solid #edf1f5;text-align:left;color:#667085;font-size:9px;font-weight:750}.vs-table td{height:54px;padding:0 15px;border-bottom:1px solid #f0f2f5;color:#344054;font-size:10px}.vs-table tr:last-child td{border-bottom:0}.vs-table td:first-child{width:25%}.vs-table td:nth-child(2){width:15%}.vs-table td:nth-child(n+3){width:20%}.vs-table strong{display:block;font-size:10px}.vs-table small{display:block;margin-top:3px;color:#98a2b3;font:8px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.vs-status{font-size:9px;font-weight:800}.vs-status.on{color:#079455}.vs-status.off{color:#d92d20}.vs-meter{position:relative;width:100%;max-width:230px;height:25px;border-radius:6px;overflow:hidden;background:#e8ecf2}.vs-meter i{position:absolute;inset:0 auto 0 0;display:block;border-radius:6px}.vs-meter b{position:absolute;inset:0;display:grid;place-items:center;font-size:9px;color:#344054;z-index:1}.vs-meter.cpu i{background:#ff5f87}.vs-meter.ram i{background:#805ad5}.vs-meter.ssd i{background:#9270e8}.vs-na{color:#98a2b3}.vs-empty{background:#fff;border:1px solid #e5eaf1;border-radius:12px;padding:35px;text-align:center;color:#667085}
+body.dark .vs-group{background:#111c2b;border-color:#2a3a50}body.dark .vs-group-head,body.dark .vs-table th,body.dark .vs-table td{border-color:#26364d}body.dark .vs-group-title h2,body.dark .vs-table strong{color:#eaf0f7}body.dark .vs-table th{background:#101a28}body.dark .vs-table td{color:#d0d5dd}body.dark .vs-meter{background:#243247}body.dark .vs-meter b{color:#eaf0f7}
+@media(max-width:720px){.vs-head{align-items:flex-start;flex-direction:column}.vs-group-head{align-items:flex-start;flex-direction:column;padding:12px 14px}.vs-meter{max-width:180px}}
+</style>
+<div class="vs-page">
+  <div class="vs-head"><p>CPU, RAM và SSD hiện tại của toàn bộ VPS theo đúng thứ tự Nhóm VPS.</p><div class="vs-live"><i></i>Cập nhật theo heartbeat</div></div>
+  {% if server_groups %}
+    {% for group in server_groups %}
+    <section class="vs-group">
+      <header class="vs-group-head">
+        <div class="vs-group-title"><h2>{{ group.name }}</h2><span>{{ group.servers|length }} VPS</span></div>
+        <div class="vs-counts"><span class="on">● {{ group.online }} Online</span><span class="off">● {{ group.offline }} Offline</span></div>
+      </header>
+      <div class="vs-wrap"><table class="vs-table">
+        <thead><tr><th>VPS</th><th>Trạng Thái</th><th>CPU</th><th>RAM</th><th>SSD</th></tr></thead>
+        <tbody>
+        {% for s in group.servers %}
+          {% set is_online = (s.status == 'ONLINE') %}
+          <tr>
+            <td><strong>{{ s.name or ('VPS #' ~ s.id) }}</strong><small>{{ s.current_ip or '-' }}</small></td>
+            <td>{% if is_online %}<span class="vs-status on">● ONLINE</span>{% else %}<span class="vs-status off">● {{ s.status or 'OFFLINE' }}</span>{% endif %}</td>
+            <td>{% if is_online and s.resource_fresh and s.resource_cpu_pct is not none %}{% set cpu=[0,[s.resource_cpu_pct|float,100]|min]|max %}<div class="vs-meter cpu"><i style="width:{{ '%.1f'|format(cpu) }}%"></i><b>{{ '%.1f'|format(cpu) }}%</b></div>{% else %}<span class="vs-na">--</span>{% endif %}</td>
+            <td>{% if is_online and s.resource_fresh and s.resource_ram_total_bytes and s.resource_ram_used_bytes is not none %}{% set ram=[0,[(s.resource_ram_used_bytes|float*100/s.resource_ram_total_bytes|float),100]|min]|max %}<div class="vs-meter ram" title="{{ (s.resource_ram_used_bytes/1048576)|round|int }} MB / {{ (s.resource_ram_total_bytes/1048576)|round|int }} MB"><i style="width:{{ '%.1f'|format(ram) }}%"></i><b>{{ '%.1f'|format(ram) }}%</b></div>{% else %}<span class="vs-na">--</span>{% endif %}</td>
+            <td>{% if is_online and s.resource_fresh and s.resource_disk_total_bytes and s.resource_disk_used_bytes is not none %}{% set disk=[0,[(s.resource_disk_used_bytes|float*100/s.resource_disk_total_bytes|float),100]|min]|max %}{% set du='%.2f'|format(s.resource_disk_used_bytes/1073741824) %}{% set dt='%.2f'|format(s.resource_disk_total_bytes/1073741824) %}<div class="vs-meter ssd" title="{{ du.rstrip('0').rstrip('.') }} GB / {{ dt.rstrip('0').rstrip('.') }} GB"><i style="width:{{ '%.1f'|format(disk) }}%"></i><b>{{ '%.1f'|format(disk) }}%</b></div>{% else %}<span class="vs-na">--</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    {% endfor %}
+  {% else %}<div class="vs-empty">Chưa có VPS.</div>{% endif %}
+</div>
+<script>
+(function(){var t=setInterval(function(){if(!document.hidden)location.reload();},20000);window.addEventListener('beforeunload',function(){clearInterval(t);},{once:true});})();
+</script>
+{% endblock %}

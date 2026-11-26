@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+{% block page_title %}Nhóm VPS / DNS{% endblock %}
+{% block content %}
+<style>
+.group-table{
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+}
+.group-table th,
+.group-table td{
+  vertical-align:middle;
+  white-space:nowrap;
+}
+.group-table .group-name-cell{min-width:170px;}
+.group-table .dns-cell{min-width:180px;}
+.group-table .actions-cell{min-width:250px;}
+
+.group-actions{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:nowrap;
+}
+.group-actions form{margin:0;}
+.group-actions button{white-space:nowrap;}
+
+.group-details{margin:0;}
+.group-details > summary{
+  list-style:none;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid #cbd5e1;
+  border-radius:8px;
+  background:#fff;
+  font-weight:600;
+  user-select:none;
+  white-space:nowrap;
+}
+.group-details > summary::-webkit-details-marker{display:none;}
+.group-details[open] > summary{background:#f8fafc;}
+
+.group-details-row td{
+  padding-top:0 !important;
+  border-top:0 !important;
+}
+.group-edit-box{
+  margin:0 0 12px;
+  padding:14px;
+  border:1px solid #e2e8f0;
+  border-radius:10px;
+  background:#fbfdff;
+}
+
+.nyanpass-field{
+  display:block;
+  margin:0 0 16px 0;
+}
+.nyanpass-field > span{
+  display:block;
+  margin-bottom:6px;
+}
+.nyanpass-field textarea{
+  width:100%;
+  min-height:96px;
+  height:108px;
+  min-width:420px;
+  resize:both;
+  overflow:auto;
+  box-sizing:border-box;
+  display:block;
+}
+
+/* The edit row is intentionally explicit and rigid.
+   Every field owns its own grid cell, eliminating overlap. */
+.group-settings-grid{
+  display:grid;
+  grid-template-columns:
+    minmax(220px,1.5fr)
+    minmax(100px,.65fr)
+    minmax(130px,.85fr)
+    minmax(110px,.75fr)
+    minmax(140px,.9fr)
+    minmax(220px,1.5fr)
+    minmax(240px,1.6fr);
+  column-gap:22px;
+  row-gap:14px;
+  align-items:end;
+}
+.field-block{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+.field-block > span{
+  display:block;
+  margin-bottom:6px;
+  line-height:1.25;
+  white-space:nowrap;
+}
+.field-block input:not([type="checkbox"]){
+  width:100%;
+  box-sizing:border-box;
+  min-height:36px;
+}
+.check-block{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:36px;
+  padding-bottom:1px;
+  white-space:nowrap;
+}
+.check-block input[type="checkbox"]{
+  flex:0 0 auto;
+  margin:0;
+}
+.save-btn,
+.create-btn{
+  width:100%;
+  min-height:38px;
+}
+
+/* Create form uses the same block model. */
+.create-settings-grid{
+  display:grid;
+  grid-template-columns:
+    minmax(180px,1.25fr)
+    minmax(210px,1.4fr)
+    minmax(100px,.65fr)
+    minmax(130px,.85fr)
+    minmax(110px,.75fr)
+    minmax(140px,.9fr)
+    minmax(200px,1.3fr)
+    minmax(240px,1.6fr);
+  column-gap:22px;
+  row-gap:14px;
+  align-items:end;
+}
+
+@media (max-width:1500px){
+  .group-settings-grid,
+  .create-settings-grid{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+  .save-btn,
+  .create-btn{
+    grid-column:span 2;
+  }
+}
+@media (max-width:900px){
+  .group-settings-grid,
+  .create-settings-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .save-btn,
+  .create-btn{
+    grid-column:1 / -1;
+  }
+}
+@media (max-width:620px){
+  .group-settings-grid,
+  .create-settings-grid{
+    grid-template-columns:1fr;
+  }
+  .group-settings-grid > *,
+  .create-settings-grid > *{
+    grid-column:1 / -1 !important;
+  }
+  .nyanpass-field textarea{
+    min-width:0;
+    width:100%;
+  }
+}
+</style>
+
+<section class="panel page-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Nhóm VPS / DNS độc lập</h2>
+      <p class="muted">Mỗi nhóm chỉ hiển thị một dòng tóm tắt. Nhấn Chi tiết / Sửa khi cần chỉnh cấu hình nhóm.</p>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="vps-table group-table">
+      <thead>
+        <tr>
+          <th>Nhóm</th>
+          <th>VPS</th>
+          <th>Chế độ</th>
+          <th>DNS riêng</th>
+          <th>DNS Pool Family</th>
+          <th>IPv4 A</th>
+          <th>IPv6 AAAA</th>
+          <th>Auto</th>
+          <th>TTL</th>
+          <th>Nyanpass</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for g in groups %}
+        <tr>
+          <td class="group-name-cell">
+            <b>{{g.name}}</b>
+            <small class="sub-id">{{g.note or '-'}}</small>
+          </td>
+          <td>{{g.server_count}} <small class="muted">({{g.online_count}} online)</small></td>
+          <td>
+            {% if (g.dns_mode or 'legacy')=='legacy' %}
+              <span class="badge">LEGACY SAFE</span>
+            {% else %}
+              <span class="positive">ĐỘC LẬP</span>
+            {% endif %}
+          </td>
+          <td class="dns-cell">{{g.dns_hostname or ('DNS hiện tại trong Settings' if (g.dns_mode or 'legacy')=='legacy' else '-')}}</td>
+          <td>
+            <form method="post" action="/groups/{{g.id}}/pool-family" style="display:flex;gap:6px;align-items:center;">
+              <select name="pool_dns_family" aria-label="DNS Pool Family">
+                <option value="NONE" {% if (g.pool_dns_family or 'NONE')=='NONE' %}selected{% endif %}>Không DNS</option>
+                <option value="A" {% if (g.pool_dns_family or 'NONE')=='A' %}selected{% endif %}>IPv4 (A)</option>
+                <option value="AAAA" {% if (g.pool_dns_family or 'NONE')=='AAAA' %}selected{% endif %}>IPv6 (AAAA)</option>
+              </select>
+              <button class="outline-small" type="submit">Áp dụng</button>
+              {% if g.pool_dns_family_managed %}<span class="positive" title="VPS an toàn trong Group sẽ tự hội tụ theo policy này">TỰ QUẢN LÝ</span>{% endif %}
+            </form>
+          </td>
+          <td>{{'BẬT' if g.dns_ipv4_enabled else 'TẮT'}}</td>
+          <td>{{'BẬT' if g.dns_ipv6_enabled else 'TẮT'}}</td>
+          <td>{{'BẬT' if g.dns_auto else 'TẮT'}}</td>
+          <td>{{g.dns_ttl or 60}}</td>
+          <td>
+            {% if (g.dns_mode or 'legacy')=='legacy' %}
+              <span class="muted">Lệnh chung Settings</span>
+            {% elif g.nyanpass_command %}
+              <span class="positive">RIÊNG</span>
+            {% else %}
+              <span class="muted">CHƯA CẤU HÌNH</span>
+            {% endif %}
+          </td>
+          <td class="actions-cell">
+            {% if (g.dns_mode or 'legacy')!='legacy' %}
+              <div class="group-actions">
+                <details class="group-details">
+                  <summary>Chi tiết / Sửa</summary>
+                </details>
+                <form method="post" action="/groups/{{g.id}}/sync-dns">
+                  <button class="outline-small">Đồng bộ</button>
+                </form>
+                <form method="post" action="/groups/{{g.id}}/delete" onsubmit="return confirm('Chỉ xóa được nhóm rỗng. Xóa nhóm?')">
+                  <button class="action-btn delete">⌫</button>
+                </form>
+              </div>
+            {% else %}
+              <span class="muted">Được bảo vệ</span>
+            {% endif %}
+          </td>
+        </tr>
+
+        {% if (g.dns_mode or 'legacy')!='legacy' %}
+        <tr class="group-details-row" style="display:none;">
+          <td colspan="11">
+            <div class="group-edit-box">
+              <form method="post" action="/groups/{{g.id}}/save">
+                <label class="nyanpass-field">
+                  <span>Lệnh Nyanpass riêng</span>
+                  <textarea name="nyanpass_command" rows="4" placeholder="Để trống = không cài Nyanpass cho nhóm này">{{g.nyanpass_command or ''}}</textarea>
+                </label>
+
+                <div class="group-settings-grid">
+                  <label class="field-block">
+                    <span>Hostname DNS</span>
+                    <input name="dns_hostname" value="{{g.dns_hostname or ''}}" required>
+                  </label>
+
+                  <label class="field-block">
+                    <span>TTL</span>
+                    <input type="number" min="60" max="86400" name="dns_ttl" value="{{g.dns_ttl or 60}}">
+                  </label>
+
+                  <label class="check-block">
+                    <input type="checkbox" name="dns_auto" {% if g.dns_auto %}checked{% endif %}>
+                    <span>Auto DNS</span>
+                  </label>
+
+                  <label class="check-block">
+                    <input type="checkbox" name="dns_ipv4_enabled" {% if g.dns_ipv4_enabled %}checked{% endif %}>
+                    <span>IPv4 A</span>
+                  </label>
+
+                  <label class="check-block">
+                    <input type="checkbox" name="dns_ipv6_enabled" {% if g.dns_ipv6_enabled %}checked{% endif %}>
+                    <span>IPv6 AAAA</span>
+                  </label>
+
+                  <label class="check-block">
+                    <input type="checkbox" name="rotation_enabled" {% if g.rotation_enabled %}checked{% endif %}>
+                    <span>Traffic Rotation</span>
+                  </label>
+
+                  <label class="field-block">
+                    <span>Số VPS DNS cùng lúc</span>
+                    <input type="number" min="1" max="500" name="rotation_slots" value="{{g.rotation_slots or 2}}">
+                  </label>
+
+                  <label class="field-block">
+                    <span>Ngưỡng Legacy Group (GB/tháng)</span>
+                    <input type="number" min="0.01" step="0.01" name="traffic_limit_gb" value="{{g.traffic_limit_gb or 950}}">
+                  </label>
+
+                  <label class="check-block">
+                    <input type="checkbox" name="monthly_reboot_enabled" {% if g.monthly_reboot_enabled %}checked{% endif %}>
+                    <span>Reboot tuần tự ngày 1</span>
+                  </label>
+
+                  <label class="field-block">
+                    <span>Ghi chú</span>
+                    <input name="note" value="{{g.note or ''}}">
+                  </label>
+
+                  <button class="primary-btn save-btn">Lưu riêng nhóm</button>
+                </div>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel page-panel">
+  <div class="panel-heading"><h2>＋ Tạo nhóm DNS mới</h2></div>
+
+  <form method="post" class="group-create-form">
+    <label class="nyanpass-field">
+      <span>Lệnh Nyanpass riêng</span>
+      <textarea name="nyanpass_command" rows="4" placeholder="Để trống = không cài Nyanpass cho nhóm này"></textarea>
+    </label>
+
+    <div class="create-settings-grid">
+      <label class="field-block">
+        <span>Tên nhóm</span>
+        <input name="name" placeholder="VD: IN V4" required>
+      </label>
+
+      <label class="field-block">
+        <span>Hostname DNS riêng</span>
+        <input name="dns_hostname" placeholder="VD: in.example.com" required>
+      </label>
+
+      <label class="field-block">
+        <span>TTL</span>
+        <input type="number" min="60" max="86400" name="dns_ttl" value="60">
+      </label>
+
+      <label class="check-block">
+        <input type="checkbox" name="dns_auto" checked>
+        <span>Auto DNS</span>
+      </label>
+
+      <label class="check-block">
+        <input type="checkbox" name="dns_ipv4_enabled" checked>
+        <span>IPv4 A</span>
+      </label>
+
+      <label class="check-block">
+        <input type="checkbox" name="dns_ipv6_enabled">
+        <span>IPv6 AAAA</span>
+      </label>
+
+      <label class="check-block">
+        <input type="checkbox" name="rotation_enabled">
+        <span>Traffic Rotation</span>
+      </label>
+
+      <label class="field-block">
+        <span>Số VPS DNS cùng lúc</span>
+        <input type="number" min="1" max="500" name="rotation_slots" value="2">
+      </label>
+
+      <label class="field-block">
+        <span>Ngưỡng Legacy Group (GB/tháng)</span>
+        <input type="number" min="0.1" step="0.1" name="traffic_limit_gb" value="950">
+      </label>
+
+      <label class="check-block">
+        <input type="checkbox" name="monthly_reboot_enabled">
+        <span>Reboot tuần tự ngày 1</span>
+      </label>
+
+      <label class="field-block">
+        <span>Ghi chú</span>
+        <input name="note">
+      </label>
+
+      <button class="primary-btn create-btn">Tạo nhóm độc lập</button>
+    </div>
+  </form>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  document.querySelectorAll('.group-details').forEach(function(details){
+    var row = details.closest('tr');
+    if(!row) return;
+    var next = row.nextElementSibling;
+    if(!next || !next.classList.contains('group-details-row')) return;
+
+    details.addEventListener('toggle', function(){
+      next.style.display = details.open ? 'table-row' : 'none';
+      var summary = details.querySelector('summary');
+      if(summary) summary.textContent = details.open ? 'Thu gọn' : 'Chi tiết / Sửa';
+    });
+  });
+});
+</script>
+{% endblock %}

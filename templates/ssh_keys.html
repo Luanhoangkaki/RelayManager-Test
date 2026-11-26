@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}SSH Keys · Relay Manager{% endblock %}
+{% block page_title %}SSH Keys{% endblock %}
+{% block content %}
+
+<div class="ssh-layout">
+  <section class="panel ssh-form-card">
+    <div class="panel-heading split">
+      <div>
+        <h2>Quản lý SSH Keys</h2>
+        <p class="section-subtitle">Lưu Private Key, đối chiếu Public Key và tái sử dụng cho nhiều VPS.</p>
+      </div>
+      <span class="soft-badge">Key Manager</span>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="ssh-key-form">
+      <div class="ssh-row two">
+        <div class="field">
+          <label>Tên Key</label>
+          <input name="name" required placeholder="AWS Singapore">
+        </div>
+        <div class="field">
+          <label>Ghi chú</label>
+          <input name="note" placeholder="Ví dụ: Key do nhà cung cấp cấp">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Private Key — cách 1: Upload file</label>
+        <div class="file-box">
+          <input type="file" name="key_file" accept=".pem,.key,.txt">
+          <span>Hỗ trợ .pem / .key / .txt</span>
+        </div>
+      </div>
+
+      <div class="ssh-row two key-panes">
+        <div class="field">
+          <label>Private Key — cách 2: Dán trực tiếp</label>
+          <textarea name="key_text" rows="11" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----
+...
+-----END OPENSSH PRIVATE KEY-----"></textarea>
+          <small>Chỉ dùng một trong hai cách: Upload file HOẶC dán Private Key.</small>
+        </div>
+
+        <div class="field">
+          <label>Public Key <span class="optional">(tùy chọn)</span></label>
+          <textarea name="public_key" rows="11" placeholder="ssh-ed25519 AAAAC3...&#10;hoặc&#10;ssh-rsa AAAAB3..."></textarea>
+          <small>Để trống: Relay Manager tự sinh từ Private Key. Nếu nhập: hệ thống kiểm tra hai key có cùng một cặp.</small>
+        </div>
+      </div>
+
+      <div class="ssh-help-box">
+        <div class="help-icon">i</div>
+        <div>
+          <b>Cách hoạt động</b>
+          <p>Relay Manager dùng <b>Private Key</b> để SSH vào VPS. Public Key tương ứng phải tồn tại trong <code>~/.ssh/authorized_keys</code> trên VPS.</p>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="primary-btn" type="submit">Lưu & kiểm tra Key</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel ssh-side-card">
+    <div class="panel-heading"><h2>Trạng thái xác minh</h2></div>
+    <div class="verify-list">
+      <div><span class="verify-dot"></span><b>Private Key</b><small>Được kiểm tra bằng ssh-keygen khi lưu.</small></div>
+      <div><span class="verify-dot"></span><b>Public Key</b><small>Có thể tự sinh từ Private Key.</small></div>
+      <div><span class="verify-dot"></span><b>Fingerprint</b><small>Tự động tạo để đối chiếu key.</small></div>
+    </div>
+  </section>
+</div>
+
+<section class="panel page-panel mt">
+  <div class="panel-heading split">
+    <div>
+      <h2>SSH Keys đã lưu</h2>
+      <p class="section-subtitle">Các key đang được Relay Manager quản lý.</p>
+    </div>
+    <span class="soft-badge">{{ ssh_keys|length }} key</span>
+  </div>
+
+  <div class="table-wrap ssh-table-wrap">
+    <table class="vps-table ssh-table">
+      <thead>
+        <tr>
+          <th>Tên</th>
+          <th>Loại</th>
+          <th>Fingerprint</th>
+          <th>Public Key</th>
+          <th>Dùng bởi</th>
+          <th>Ghi chú</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for k in ssh_keys %}
+        <tr>
+          <td><b>{{k.name}}</b></td>
+          <td><span class="key-type">{{k.key_type or '-'}}</span></td>
+          <td><code class="fingerprint">{{k.fingerprint or '-'}}</code></td>
+          <td>
+            {% if k.public_key %}
+              <a class="public-link" href="/ssh-keys/{{k.id}}/public" target="_blank">Xem / sao chép</a>
+            {% else %}-{% endif %}
+          </td>
+          <td><span class="used-count">{{k.used_count}}</span></td>
+          <td>{{k.note or '-'}}</td>
+          <td>
+            <form method="post" action="/ssh-keys/{{k.id}}/delete" onsubmit="return confirm('Xóa SSH Key này?')">
+              <button class="action-btn delete" type="submit">⌫</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7"><div class="empty">Chưa có SSH Key nào được lưu.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

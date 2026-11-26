@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block page_title %}Cập nhật Panel{% endblock %}
+{% block content %}
+
+<svg class="upd-icon-sprite" aria-hidden="true" focusable="false">
+  <symbol id="upd-icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0-14.9-3L3 11m0 0V5m0 6h6M4 13a8.1 8.1 0 0 0 14.9 3L21 13m0 0v6m0-6h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-spark" viewBox="0 0 24 24"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3Zm6.2 12.2.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1Z" fill="currentColor"/></symbol>
+  <symbol id="upd-icon-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="upd-icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v5m0-8h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="upd-icon-package" viewBox="0 0 24 24"><path d="m12 3 8 4.2v9.6L12 21l-8-4.2V7.2L12 3Zm-8 4.2 8 4.3 8-4.3M12 11.5V21M8 5.2l8 4.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6M4 4v4.6h4.6M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-1.8-.6a6.5 6.5 0 0 0-.5-1.2l.8-1.7-1.9-1.9-1.7.8a6.5 6.5 0 0 0-1.2-.5L13 5h-2l-.6 1.9a6.5 6.5 0 0 0-1.2.5l-1.7-.8-1.9 1.9.8 1.7a6.5 6.5 0 0 0-.5 1.2L4 12v2l1.9.6c.1.4.3.8.5 1.2l-.8 1.7 1.9 1.9 1.7-.8c.4.2.8.4 1.2.5L11 21h2l.6-1.9c.4-.1.8-.3 1.2-.5l1.7.8 1.9-1.9-.8-1.7c.2-.4.4-.8.5-1.2L20 14v-2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-link" viewBox="0 0 24 24"><path d="M10 14 14 10m-6.2 7.2-1.3 1.3a3 3 0 0 1-4.2-4.2l3.2-3.2a3 3 0 0 1 4.2 0m2.5-6.6 1.3-1.3a3 3 0 0 1 4.2 4.2l-3.2 3.2a3 3 0 0 1-4.2 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="upd-icon-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v5.2c0 4.4-2.9 7.8-7 9.8-4.1-2-7-5.4-7-9.8V6l7-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.2 2.2 4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="14" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 7h.01M7 17h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="upd-icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v8m-4-4h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="upd-icon-bug" viewBox="0 0 24 24"><path d="M12 7V3m-4 4V5a4 4 0 0 1 8 0v2m3 5h3M3 12h3m3 8-1.5 2M17 20l1.5 2M9 9h6a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="upd-icon-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 12h6m6 0h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="upd-container" role="main">
+<div class="upd-sr-only" data-upd-live role="status" aria-live="polite"></div>
+  <section class="upd-banner" aria-labelledby="upd-page-heading">
+    <div class="upd-banner-icon" aria-hidden="true">
+      <svg class="upd-icon"><use href="#upd-icon-spark"></use></svg>
+    </div>
+    <div class="upd-banner-copy">
+      <p class="upd-eyebrow">RELAY MANAGER</p>
+      <h1 id="upd-page-heading" class="upd-banner-title">Cập nhật Panel</h1>
+      <p class="upd-banner-desc">Quản lý phiên bản và cập nhật ứng dụng an toàn từ GitHub.</p>
+      <div class="upd-banner-state">
+        {% if state.update_available %}
+          <span class="upd-state-pill upd-state-pill-available"><svg class="upd-icon upd-icon-xs"><use href="#upd-icon-spark"></use></svg> Có bản cập nhật</span>
+        {% elif state.ok %}
+          <span class="upd-state-pill upd-state-pill-ok"><svg class="upd-icon upd-icon-xs"><use href="#upd-icon-check"></use></svg> Đã là bản mới nhất</span>
+        {% else %}
+          <span class="upd-state-pill upd-state-pill-unknown"><svg class="upd-icon upd-icon-xs"><use href="#upd-icon-info"></use></svg> Chưa kiểm tra</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="upd-banner-actions" aria-label="Thao tác cập nhật">
+      <form method="post" action="{{ url_for('update_panel.check') }}" class="upd-check-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="upd-btn upd-btn-light">
+          <svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-refresh"></use></svg>
+          <span>Làm mới</span>
+        </button>
+      </form>
+{% set release_installable = state.latest_asset_url and state.latest_checksum and (state.latest_checksum|length == 64) %}
+      <button type="submit" form="upd-apply-form" class="upd-btn upd-btn-primary upd-banner-apply {% if not settings.apply_enabled or not state.update_available or not release_installable %}upd-btn-disabled{% endif %}" {% if not settings.apply_enabled or not state.update_available or not release_installable %}disabled{% endif %} data-upd-apply-btn>
+        <svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-download"></use></svg>
+        <span>Cập nhật ngay</span>
+      </button>
+    </div>
+  </section>
+
+  {% if state.error %}
+  <section class="upd-notice upd-notice-error" role="alert">
+    <svg class="upd-icon upd-notice-icon" aria-hidden="true"><use href="#upd-icon-alert"></use></svg>
+    <div class="upd-notice-copy"><strong>Lỗi kiểm tra:</strong> <span>{{ state.error }}</span></div>
+  </section>
+  {% endif %}
+
+  {% if state.update_available and state.latest_version %}
+  <section class="upd-notice upd-notice-update" role="status">
+    <svg class="upd-icon upd-notice-icon" aria-hidden="true"><use href="#upd-icon-spark"></use></svg>
+    <div class="upd-notice-copy"><strong>Phiên bản {{ state.latest_version }} đã sẵn sàng.</strong> <span>Xem thay đổi bên dưới trước khi cập nhật.</span></div>
+    {% if state.commits_ahead %}<div class="upd-notice-side"><svg class="upd-icon"><use href="#upd-icon-commit"></use></svg> {{ state.commits_ahead }} commit mới</div>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="upd-progress-container" data-upd-progress hidden>
+    <div class="upd-progress-header">
+      <strong data-upd-progress-status>Đang cập nhật</strong>
+      <span data-upd-progress-step></span>
+    </div>
+    <div class="upd-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="upd-progress-bar" data-upd-progress-bar style="width: 0%;"></div>
+    </div>
+  </section>
+
+  <section class="upd-version-grid" aria-label="Thông tin phiên bản">
+    <article class="upd-version-card">
+      <div class="upd-version-card-head">
+        <div class="upd-version-icon"><svg class="upd-icon" aria-hidden="true"><use href="#upd-icon-package"></use></svg></div>
+        <div class="upd-version-body">
+          <p class="upd-card-kicker">ĐANG CÀI ĐẶT</p>
+          <h2>Phiên bản hiện tại</h2>
+        </div>
+      </div>
+      <div class="upd-version-value">{{ current_version or state.current_version or '—' }}</div>
+      {% if state.installed_commit %}<p class="upd-version-meta">Commit <code>{{ state.installed_commit[:12] }}</code></p>{% else %}<p class="upd-version-meta">Phiên bản đang chạy trên Panel</p>{% endif %}
+    </article>
+    <article class="upd-version-card {% if state.update_available %}upd-version-card-highlight{% endif %}">
+      <div class="upd-version-card-head">
+        <div class="upd-version-icon"><svg class="upd-icon" aria-hidden="true"><use href="#upd-icon-download"></use></svg></div>
+        <div class="upd-version-body">
+          <p class="upd-card-kicker">PHIÊN BẢN MỚI NHẤT</p>
+          <h2>Bản cập nhật đề xuất</h2>
+        </div>
+      </div>
+      <div class="upd-version-value">{% if state.latest_version %}{{ state.latest_version }}{% elif state.latest_commit %}{{ state.latest_commit[:7] }}{% else %}—{% endif %}</div>
+      {% if state.latest_commit %}<p class="upd-version-meta">Commit <code>{{ state.latest_commit[:12] }}</code></p>{% elif state.published_at %}<p class="upd-version-meta">Phát hành {{ state.published_at }}</p>{% else %}<p class="upd-version-meta">Chưa có phiên bản mới được xác định</p>{% endif %}
+    </article>
+  </section>
+
+  <section class="upd-overview-grid">
+    <article class="upd-panel">
+      <div class="upd-panel-head">
+        <div>
+          <p class="upd-panel-kicker">RELEASE NOTES</p>
+          <h2>Danh sách thay đổi</h2>
+        </div>
+        {% if state.commits_ahead %}<span class="upd-panel-count"><span data-upd-commit-count>{{ state.commits_ahead }}</span> <span data-upd-commit-unit data-unit-notes="thay đổi">commit</span></span>{% endif %}
+      </div>
+      <div hidden data-upd-notes>{{ state.notes or '' }}</div>
+      <ul class="upd-commit-list" data-upd-commit-list hidden></ul>
+      {% if state.notes %}<pre class="upd-notes-raw">{{ state.notes }}</pre>{% else %}<p class="upd-empty">Chưa có thông tin thay đổi từ nguồn phát hành.</p>{% endif %}
+    </article>
+
+    <article class="upd-panel">
+      <div class="upd-panel-head">
+        <div>
+          <p class="upd-panel-kicker">SYSTEM HEALTH</p>
+          <h2>Trạng thái dịch vụ</h2>
+        </div>
+        <svg class="upd-icon upd-head-icon" aria-hidden="true"><use href="#upd-icon-shield"></use></svg>
+      </div>
+      <div class="upd-service-list" aria-label="Dịch vụ hệ thống" data-upd-services>
+        <!-- Services will be populated by JavaScript from API -->
+        {% for service_name, service_desc in [('Panel', 'Ứng dụng web'), ('Monitor', 'Giám sát hệ thống'), ('Worker', 'Tác vụ nền'), ('Update Daemon', 'Tác vụ cập nhật')] %}
+        <div class="upd-service upd-service-unknown" data-service-key="{{ loop.index0 }}">
+          <div class="upd-service-dot"><svg class="upd-icon" aria-hidden="true"><use href="#upd-icon-server"></use></svg></div>
+          <div class="upd-service-name"><strong>{{ service_name }}</strong> <small>{{ service_desc }}</small></div>
+          <span class="upd-service-badge">Chưa kiểm tra</span>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="upd-service-note"><svg class="upd-icon upd-icon-xs" aria-hidden="true"><use href="#upd-icon-info"></use></svg> Trạng thái dịch vụ được cập nhật tự động từ hệ thống.</p>
+    </article>
+  </section>
+
+  {% if state.checked_at or state.compare_mode %}
+  <section class="upd-meta-strip" aria-label="Thông tin kiểm tra">
+    {% if state.checked_at %}<div><span>Lần kiểm tra gần nhất</span><strong>{{ state.checked_at }}</strong></div>{% endif %}
+    {% if state.compare_mode %}<div><span>Chế độ so sánh</span><strong>{{ state.compare_mode }}</strong></div>{% endif %}
+    {% if state.published_at %}<div><span>Ngày phát hành</span><strong>{{ state.published_at }}</strong></div>{% endif %}
+    {% if state.latest_url %}<div><span>Nguồn phiên bản</span><a href="{{ state.latest_url }}" target="_blank" rel="noopener">GitHub <svg class="upd-icon upd-icon-xs" aria-hidden="true"><use href="#upd-icon-link"></use></svg></a></div>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="upd-collapsible">
+    <button type="button" class="upd-collapsible-btn" data-target="update-history" aria-controls="update-history" aria-expanded="false">
+      <span class="upd-collapsible-lead"><svg class="upd-icon" aria-hidden="true"><use href="#upd-icon-history"></use></svg></span>
+      <span class="upd-collapsible-label"><strong>Lịch sử cập nhật</strong><small>Theo dõi các lần cập nhật trước đó</small></span>
+      <svg class="upd-icon upd-collapsible-icon" aria-hidden="true"><use href="#upd-icon-chevron"></use></svg>
+    </button>
+    <div class="upd-collapsible-content" id="update-history" hidden>
+      <div class="upd-history-list" data-upd-history-list>
+        <div class="upd-empty-state">Đang tải lịch sử...</div>
+      </div>
+      <a class="upd-text-link" href="/system-logs" target="_blank" rel="noopener"><svg class="upd-icon upd-icon-xs" aria-hidden="true"><use href="#upd-icon-link"></use></svg> Xem nhật ký hệ thống</a>
+    </div>
+  </section>
+
+  <section class="upd-collapsible">
+    <button type="button" class="upd-collapsible-btn" data-target="advanced-config" aria-controls="advanced-config" aria-expanded="false">
+      <span class="upd-collapsible-lead"><svg class="upd-icon" aria-hidden="true"><use href="#upd-icon-settings"></use></svg></span>
+      <span class="upd-collapsible-label"><strong>Cấu hình nâng cao</strong><small>Repository, lịch kiểm tra và tùy chọn triển khai</small></span>
+      <svg class="upd-icon upd-collapsible-icon" aria-hidden="true"><use href="#upd-icon-chevron"></use></svg>
+    </button>
+    <div class="upd-collapsible-content" id="advanced-config" hidden>
+      <form method="post" action="{{ url_for('update_panel.save') }}" class="upd-config-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="upd-form-section"><div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="enabled" name="enabled" value="1" {% if settings.enabled %}checked{% endif %}><label for="enabled">Tự động kiểm tra phiên bản mới</label></div></div>
+        <div class="upd-form-grid">
+          <div class="upd-form-group"><label for="repo_owner">Owner</label><input type="text" id="repo_owner" name="repo_owner" value="{{ settings.repo_owner }}" placeholder="vd: my-org" autocomplete="off"></div>
+          <div class="upd-form-group"><label for="repo_name">Repository</label><input type="text" id="repo_name" name="repo_name" value="{{ settings.repo_name }}" placeholder="vd: relay-manager" autocomplete="off"></div>
+          <div class="upd-form-group"><label for="branch">Branch</label><input type="text" id="branch" name="branch" value="{{ settings.branch }}" placeholder="main" autocomplete="off"></div>
+          <div class="upd-form-group"><label for="mode">Chế độ so sánh</label><select id="mode" name="mode"><option value="release" {% if settings.mode == 'release' %}selected{% endif %}>Release / Tag mới nhất</option><option value="branch" {% if settings.mode == 'branch' %}selected{% endif %}>Commit mới nhất của branch</option></select></div>
+        </div>
+        <div class="upd-form-group"><label for="check_interval_minutes">Chu kỳ kiểm tra (phút)</label><input type="number" id="check_interval_minutes" name="check_interval_minutes" min="5" max="1440" value="{{ settings.check_interval_minutes }}"><p class="upd-form-hint">Từ 5 đến 1440 phút (1 ngày).</p></div>
+        <div class="upd-form-group"><label for="github_token">GitHub Token <span class="upd-label-muted">(tùy chọn)</span></label><input type="password" id="github_token" name="github_token" autocomplete="new-password" placeholder="{% if settings.token_set %}Đã lưu token — để trống nếu không đổi{% else %}ghp_... hoặc github_pat_...{% endif %}"><p class="upd-form-hint">Repo private cần token có quyền đọc repository. Token không được hiển thị lại.</p></div>
+        {% if settings.token_set %}<div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="clear_token" name="clear_token" value="1"><label for="clear_token">Xóa token đã lưu</label></div>{% endif %}
+        <p class="upd-form-note"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-shield"></use></svg> Chế độ Release chỉ cập nhật từ stable Release có asset tarball và SHA-256 hợp lệ; không tự chuyển sang Tag hoặc Branch. Hệ thống tải mã nguồn qua HTTPS tarball.</p>
+        <button type="submit" class="upd-btn upd-btn-primary upd-inline-btn"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-check"></use></svg> Lưu cấu hình</button>
+      </form>
+
+      <div class="upd-divider" aria-hidden="true"></div>
+
+      <form method="post" action="{{ url_for('update_panel.apply') }}" id="upd-apply-form" class="upd-apply-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="upd-subsection-heading"><p class="upd-panel-kicker">MANUAL DEPLOYMENT</p><h3>Tùy chọn cập nhật thủ công</h3></div>
+        <div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="apply_enabled" name="apply_enabled" value="1" {% if settings.apply_enabled %}checked{% endif %} disabled><label for="apply_enabled">Cho phép nút cập nhật thủ công</label></div>
+        <div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="apply_restart" name="apply_restart" value="1" {% if settings.apply_restart %}checked{% endif %}><label for="apply_restart">Tự khởi động lại dịch vụ sau khi cập nhật</label></div>
+        <div class="upd-form-group"><label for="restart_command">Lệnh khởi động lại</label><input type="text" id="restart_command" name="restart_command" value="{{ settings.restart_command }}" placeholder="systemctl restart relay-manager"><p class="upd-form-hint">Để trống để bỏ qua khởi động lại.</p></div>
+        {% if state.apply_status == 'running' %}<p class="upd-apply-status-text upd-apply-running"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-refresh"></use></svg> Đang cập nhật... Vui lòng chờ.</p>{% elif state.apply_status == 'error' and state.apply_message %}<p class="upd-apply-status-text upd-apply-error"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-alert"></use></svg> {{ state.apply_message }}</p>{% elif state.apply_status == 'success' and state.applied_at %}<p class="upd-apply-status-text upd-apply-success"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-check"></use></svg> Cập nhật thành công lúc {{ state.applied_at }}</p>{% endif %}
+        <p class="upd-form-note"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-shield"></use></svg> Hệ thống tải mã nguồn qua HTTPS tarball và thực hiện staging deployment.</p>
+        {% if not settings.apply_enabled %}<span class="upd-btn-hint">Bật tùy chọn cho phép cập nhật thủ công để dùng nút trên cùng.</span>{% elif not state.update_available %}<span class="upd-btn-hint">Chưa có bản mới để áp dụng.</span>{% endif %}
+      </form>
+    </div>
+  </section>
+
+  <section class="upd-safe-info" aria-label="Thông tin bảo vệ">
+    <svg class="upd-icon upd-safe-icon" aria-hidden="true"><use href="#upd-icon-shield"></use></svg>
+    <div class="upd-safe-content">
+      <strong>Bảo vệ an toàn khi cập nhật</strong>
+      <p>Hệ thống sử dụng staging deployment để kiểm tra trước khi áp dụng. Nếu gặp vấn đề sau khi cập nhật, hãy kiểm tra <a href="/system-logs" target="_blank" rel="noopener">nhật ký hệ thống</a> để xác định nguyên nhân.</p>
+    </div>
+  </section>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/update-panel.js"></script>
+{% if state.apply_status in ('queued', 'running') %}<script>setTimeout(function(){ location.reload(); }, 5000);</script>{% endif %}
+{% endblock %}

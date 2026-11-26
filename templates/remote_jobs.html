@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block page_title %}Job từ xa{% endblock %}
+{% block content %}
+<section class="panel page-panel">
+  <div class="panel-heading split"><div><h2>Job Test SSH / Cài từ xa</h2><p class="section-subtitle">Job chạy nền nên không làm Gunicorn/web bị timeout.</p></div><span class="soft-badge">{{jobs|length}} job</span></div>
+  <div class="table-wrap"><table class="vps-table"><thead><tr><th>ID</th><th>VPS</th><th>Nhóm</th><th>Tác vụ</th><th>Trạng thái</th><th>Tạo lúc</th><th>Bắt đầu</th><th>Kết thúc</th><th>Kết quả</th></tr></thead><tbody>
+  {% for j in jobs %}<tr>
+    <td>#{{j.id}}</td><td>{{j.server_name or j.server_id}}</td><td>{{j.group_name or 'Default'}}</td><td>{{j.action}}</td>
+    <td><span class="job-pill {{j.status|lower}}">{{j.status}}</span></td>
+    <td>{{j.created_at}}</td><td>{{j.started_at or '-'}}</td><td>{{j.finished_at or '-'}}</td>
+    <td>{% if j.log_id %}<a href="/remote-installs/{{j.log_id}}">Log #{{j.log_id}}</a>{% else %}{{j.message or '-'}}{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="9">Chưa có job.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

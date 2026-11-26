@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{{ panel_name }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/v8.css">
+<link rel="stylesheet" href="/static/v898.css">
+<link rel="stylesheet" href="/static/update-panel.css">
+<style>
+.version-badge{display:inline-block!important;width:max-content;margin-top:5px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.12);color:#fff!important;font-size:9px!important;font-weight:700}.sidebar{background:linear-gradient(180deg,#061d35 0%,#061a30 100%)!important}.brand-mark{box-shadow:0 0 0 5px rgba(22,119,255,.12)}.nav-item.active{background:linear-gradient(90deg,#1677ff,#1267dd)!important;box-shadow:0 5px 14px rgba(22,119,255,.24)}.topbar{background:#fff!important;border-bottom:1px solid #edf0f4!important}.main{background:#f4f7fb!important}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><span></span></div>
+      <div class="brand-copy"><strong>{{panel_name}}</strong><small class="version-badge">{{app_version}}</small></div>
+    </div>
+
+    <div class="nav-caption">TỔNG QUAN</div>
+    <a class="nav-item {% if request.path=='/' %}active{% endif %}" href="/"><span class="ni">⌂</span><span>Tổng quan</span></a>
+
+    <div class="nav-caption">QUẢN LÝ</div>
+    <a class="nav-item {% if request.path.startswith('/dns-pools') %}active{% endif %}" href="/dns-pools"><span class="ni">◎</span><span>DNS Pool</span></a>
+    <a class="nav-item {% if request.path.startswith('/servers') %}active{% endif %}" href="/servers"><span class="ni">▣</span><span>VPS</span></a>
+    <a class="nav-item {% if request.path.startswith('/vps-status') %}active{% endif %}" href="/vps-status"><span class="ni">◉</span><span>Trạng Thái VPS</span></a>
+    <a class="nav-item {% if request.path.startswith('/ssh-keys') %}active{% endif %}" href="/ssh-keys"><span class="ni">⌕</span><span>SSH Keys</span></a>
+    <a class="nav-item {% if request.path.startswith('/groups') %}active{% endif %}" href="/groups"><span class="ni">◇</span><span>Nhóm VPS</span></a>
+    <a class="nav-item {% if request.path.startswith('/locals') %}active{% endif %}" href="/locals"><span class="ni">⌖</span><span>Local</span></a>
+    <a class="nav-item {% if request.path.startswith('/history') %}active{% endif %}" href="/history"><span class="ni">◷</span><span>Lịch sử hoạt động</span></a>
+
+    <div class="nav-caption">DNS / CLOUDFLARE</div>
+    <a class="nav-item {% if request.path.startswith('/cloudflare-domains') %}active{% endif %}" href="/cloudflare-domains"><span class="ni">☁</span><span>Tên miền CF</span></a>
+
+    <div class="nav-caption">CẤU HÌNH</div>
+    <a class="nav-item {% if request.path.startswith('/settings') %}active{% endif %}" href="/settings#cloudflare"><span class="ni">☁</span><span>Cloudflare DNS</span></a>
+    <a class="nav-item" href="/settings#nyanpass"><span class="ni">▣</span><span>Cấu hình Nyanpass</span></a>
+    <a class="nav-item" href="/settings#system"><span class="ni">⚙</span><span>Cài đặt hệ thống</span></a>
+    <a class="nav-item {% if request.path.startswith('/update') %}active{% endif %}" href="/update"><span class="ni">⟳</span><span>Cập nhật Panel</span>{% if update_badge and update_badge.available %}<span class="update-dot" title="Có bản cập nhật {{ update_badge.version }}"></span>{% endif %}</a>
+    <a class="nav-item {% if request.path.startswith('/notifications') %}active{% endif %}" href="/notifications"><span class="ni">♢</span><span>Thông báo</span></a>
+
+    <div class="nav-caption">KHÁC</div>
+    <a class="nav-item {% if request.path.startswith('/docs') %}active{% endif %}" href="/docs"><span class="ni">▤</span><span>Tài liệu hướng dẫn</span></a>
+    <a class="nav-item {% if request.path.startswith('/system-logs') %}active{% endif %}" href="/system-logs"><span class="ni">▧</span><span>Nhật ký hệ thống</span></a>
+    <a class="nav-item {% if request.path.startswith('/backups') %}active{% endif %}" href="/backups"><span class="ni">◉</span><span>Sao lưu dữ liệu</span></a>
+
+    {% block sidebar_extra %}{% endblock %}
+    <div class="sidebar-health">
+      <strong>Trạng thái hệ thống</strong>
+      <div class="health-good"><i></i>Hoạt động tốt</div>
+      <small>Thời gian hoạt động</small>
+      <b>{{system_uptime_text}}</b>
+    </div>
+    <div class="sidebar-footer">© 2026 Relay Manager<br><span>{{app_version}}</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="hamburger" type="button" id="menuToggle">☰</button>
+        <h1>{% block page_title %}Tổng quan{% endblock %}</h1>
+      </div>
+      <div class="topbar-actions">
+        <button class="round-icon" type="button" id="themeToggle" title="Giao diện">☼</button>
+        {% if update_badge and update_badge.available %}<a class="round-icon upd-badge" href="/update" title="Có bản cập nhật {{ update_badge.version }}">⟳</a>{% endif %}
+        <a class="round-icon notify" href="/notifications" title="Thông báo">♢{% if unread_notifications|default(0) %}<em>{{unread_notifications}}</em>{% endif %}</a>
+        <div class="avatar">AD</div>
+        <strong>admin</strong>
+        <a class="chev" href="/logout">⌄</a>
+      </div>
+    </header>
+
+    <section class="page">
+      {% with messages=get_flashed_messages() %}
+        {% if messages %}<div class="flash">{{messages[0]}}</div>{% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </section>
+    <footer class="footer"><span>◷ Thời gian hệ thống: {{now_vn}} (GMT+7)</span><span>Relay Manager</span></footer>
+  </main>
+</div>
+<script src="/static/v8.js"></script>
+{% block scripts %}{% endblock %}
+</body></html>

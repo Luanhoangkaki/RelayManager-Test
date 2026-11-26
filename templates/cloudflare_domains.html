@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block page_title %}Cloudflare Domains{% endblock %}
+{% block content %}
+<div class="cf-page">
+  <div class="ops-topline"><div><h2>Tên miền Cloudflare</h2><p>Lưu nhiều Zone + API Token để thêm, đổi hoặc chuyển DNS Pool dễ dàng.</p></div><button class="ui-btn primary" type="button" id="openDomainModal">＋ Thêm tên miền</button></div>
+  <div class="cf-safe-note"><b>DNS mới:</b> trang này là nơi quản lý Cloudflare cho DNS Pool. Cấu hình Cloudflare Legacy đã được bỏ khỏi Cài đặt hệ thống.</div>
+<section class="ui-panel">
+    <div class="ui-panel-head"><div><h3>Danh sách tên miền</h3><span>{{domains|length}} Zone đang được lưu trong Relay Manager</span></div></div>
+    <div class="cf-domain-grid">
+      {% for d in domains %}
+      <article class="cf-domain-card {% if d.is_default %}default{% endif %}">
+        <div class="cf-card-top"><div class="domain-logo">☁</div><div class="cf-domain-title"><b>{{d.zone_name}}</b><span>{% if d.is_default %}Mặc định cho Pool mới{% else %}Cloudflare Zone{% endif %}</span></div><span class="status-pill {% if d.last_test_status=='OK' %}ok{% elif d.last_test_status=='ERROR' %}bad{% else %}muted{% endif %}">{{d.last_test_status or 'UNKNOWN'}}</span></div>
+        <div class="cf-info-row"><span>API Token</span><b>{{'Đã lưu an toàn' if d.token_saved else 'Chưa có'}}</b></div>
+        <div class="cf-info-row"><span>DNS Pool liên kết</span><b>{{d.pool_count}}</b></div>
+        <div class="cf-info-row"><span>TTL mặc định</span><b>{{d.ttl}} giây</b></div>
+        <div class="cf-info-row"><span>Proxy</span><b>{{'Mây cam' if d.proxied else 'DNS only'}}</b></div>
+        <div class="cf-info-row"><span>Trạng thái</span><b>{{'Đang bật' if d.enabled else 'Đang tắt'}}</b></div>
+        {% if d.last_test_message %}<div class="cf-test-message" title="{{d.last_test_message}}">{{d.last_test_message}}</div>{% endif %}
+        <div class="cf-card-actions">
+          <form method="post" action="/cloudflare-domains/{{d.id}}/test"><button class="ui-btn ghost sm">Kiểm tra API</button></form>
+          {% if not d.is_default and d.enabled %}<form method="post" action="/cloudflare-domains/{{d.id}}/default"><button class="ui-btn ghost sm">Đặt mặc định</button></form>{% endif %}
+          <button class="ui-btn ghost sm edit-domain-btn" type="button" data-domain='{{d|tojson}}'>Sửa</button>
+          <form method="post" action="/cloudflare-domains/{{d.id}}/delete" onsubmit="return confirm('Xóa cấu hình {{d.zone_name}} khỏi Relay Manager? Cloudflare Zone và DNS record sẽ KHÔNG bị xóa.')"><button class="ui-btn danger sm" {% if d.pool_count %}disabled title="Đang có DNS Pool sử dụng"{% endif %}>Xóa</button></form>
+        </div>
+      </article>
+      {% else %}<div class="ui-empty">Chưa có tên miền Cloudflare. Hãy thêm Zone đầu tiên.</div>{% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="ui-modal-backdrop" id="domainModal" aria-hidden="true"><div class="ui-modal">
+  <div class="ui-modal-head"><div><h3 id="domainModalTitle">Thêm tên miền Cloudflare</h3><p>Relay Manager sẽ kiểm tra API trước khi lưu.</p></div><button type="button" class="ui-modal-close">×</button></div>
+  <form method="post" id="domainForm" class="ui-modal-body">
+    <div class="ui-form-grid two">
+      <label><span>Zone / Tên miền</span><input name="zone_name" id="domainZone" placeholder="naspnw.com" required></label>
+      <label><span>TTL mặc định</span><select name="ttl" id="domainTtl"><option value="60">1 phút</option><option value="120">2 phút</option><option value="300">5 phút</option><option value="600">10 phút</option></select></label>
+      <label class="wide"><span>Cloudflare API Token</span><input type="password" name="api_token" id="domainToken" autocomplete="new-password" placeholder="API Token có quyền Zone:Read + DNS:Edit"><small id="tokenHint">Token được mã hóa trước khi lưu.</small></label>
+    </div>
+    <div class="switch-row"><label class="switch-box"><input type="checkbox" name="proxied" id="domainProxied"><span></span><div><b>Cloudflare Proxy</b><small>Tắt = DNS only / mây xám</small></div></label><label class="switch-box"><input type="checkbox" name="enabled" id="domainEnabled" checked><span></span><div><b>Kích hoạt</b><small>Cho phép chọn Zone này trong DNS Pool</small></div></label></div>
+    <div class="ui-modal-foot"><button type="button" class="ui-btn ghost ui-modal-close">Hủy</button><button class="ui-btn primary" id="domainSubmit">Kiểm tra & lưu</button></div>
+  </form>
+</div></div>
+{% endblock %}
+{% block scripts %}<script>
+(()=>{const modal=document.getElementById('domainModal'),form=document.getElementById('domainForm'),title=document.getElementById('domainModalTitle'),zone=document.getElementById('domainZone'),ttl=document.getElementById('domainTtl'),token=document.getElementById('domainToken'),proxied=document.getElementById('domainProxied'),enabled=document.getElementById('domainEnabled'),hint=document.getElementById('tokenHint'),submit=document.getElementById('domainSubmit');
+function open(add=true,d=null){modal.classList.add('open');modal.setAttribute('aria-hidden','false');if(add){form.action='/cloudflare-domains';title.textContent='Thêm tên miền Cloudflare';zone.value='';ttl.value='60';token.value='';proxied.checked=false;enabled.checked=true;token.required=true;hint.textContent='Token được mã hóa trước khi lưu.';submit.textContent='Kiểm tra & lưu';}else{form.action=`/cloudflare-domains/${d.id}/edit`;title.textContent='Sửa tên miền Cloudflare';zone.value=d.zone_name||'';ttl.value=String(d.ttl||60);token.value='';proxied.checked=!!d.proxied;enabled.checked=!!d.enabled;token.required=false;hint.textContent='Để trống API Token để giữ Token hiện tại.';submit.textContent='Kiểm tra & cập nhật';}}
+function close(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}document.getElementById('openDomainModal')?.addEventListener('click',()=>open(true));document.querySelectorAll('.edit-domain-btn').forEach(b=>b.addEventListener('click',()=>open(false,JSON.parse(b.dataset.domain))));document.querySelectorAll('.ui-modal-close').forEach(b=>b.addEventListener('click',close));modal.addEventListener('click',e=>{if(e.target===modal)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});})();
+</script>{% endblock %}

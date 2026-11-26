@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block page_title %}DNS Pool{% endblock %}
+{% block content %}
+<div class="ui-alert success"><b>Cơ chế DNS Pool an toàn.</b> Mỗi Pool dùng đúng một family A hoặc AAAA, lấy VPS Chờ đúng Group + Local và không dùng một VPS cho hai Pool. Controller phải được bật thủ công; Rotation dùng Make-Before-Break.</div>
+<div class="dns-ui-page">
+  <div class="ops-topline"><div><h2>DNS Pool</h2><p>Chia nhỏ lưu lượng: mỗi DNS dùng số VPS riêng theo Group + Local.</p></div><div class="ops-top-actions"><a class="ui-btn ghost" href="/cloudflare-domains">☁ Tên miền CF</a><button class="ui-btn primary" type="button" id="openPoolModal">＋ Thêm DNS Pool</button></div></div>
+  <div class="dns-summary-row"><span>Tất cả <b>{{overview.total_pools}}</b></span><span class="green">Hoạt động <b>{{overview.enabled_pools}}</b></span><span class="blue">VPS Active <b>{{overview.active_total}}</b></span><span class="cyan">VPS chờ <b>{{overview.standby_total}}</b></span><span class="orange">Rotation cấu hình <b>{{overview.rotation_pools}}</b></span></div>
+
+  <section class="ui-panel dns-list-panel"><div class="ui-panel-head"><div><h3>Danh sách DNS</h3><span>Pool mới luôn tạo với Controller OFF; chỉ thay Cloudflare sau khi admin bật Controller thủ công.</span></div><div class="search-mini"><input id="poolSearch" placeholder="Tìm tên miền..."><span>⌕</span></div></div>
+    <div class="dns-pool-table-wrap"><table class="dns-pool-compact-table full"><thead><tr><th>Tên miền</th><th>Cloudflare Zone</th><th>Group / Local</th><th>Slot</th><th>Active</th><th>Chờ</th><th>Hết data/Lỗi</th><th>Rotation</th><th>Thao tác</th></tr></thead><tbody>
+    {% for p in pools %}<tr class="pool-row" data-name="{{p.name|lower}}">
+      <td><div class="domain-cell"><span class="globe">◎</span><div><b>{{p.name}}</b><small>{{p.note or 'DNS Pool'}}</small></div></div></td>
+      <td>{% if p.cf_zone_name %}<span class="zone-pill">☁ {{p.cf_zone_name}}</span>{% else %}<span class="status-pill muted">Legacy / chưa chọn</span>{% endif %}</td>
+      <td><b>{{p.source_group}}</b><div>{% for a in p.allocations %}<span class="local-pill">{{a.local_code}}</span>{% endfor %}</div></td>
+      <td class="num">{{p.slot_total}}</td><td class="num green-text">{{p.active_total}}</td><td class="num blue-text">{{p.standby_total}}</td><td class="num orange-text">{{p.error_total}}</td>
+      <td><span class="status-pill {% if p.rotation_enabled %}ok{% else %}muted{% endif %}">{{'ON' if p.rotation_enabled else 'OFF'}}</span></td>
+      <td>{% if selected and selected.id==p.id %}<a class="ui-btn ghost sm" href="/dns-pools" aria-expanded="true">Thu gọn</a>{% else %}<a class="ui-btn ghost sm" href="/dns-pools?pool={{p.id}}#dns-pool-detail" aria-expanded="false">Chi tiết</a>{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="9"><div class="ui-empty">Chưa có DNS Pool.</div></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+
+  {% if selected %}<section class="ui-panel dns-detail-card" id="dns-pool-detail">
+    <div class="ui-panel-head"><div><h3>{{selected.name}} <form method="post" action="{{ url_for('dns_pool_family',pool_id=selected.id) }}" class="inline-form"><select name="dns_family" onchange="this.form.submit()" title="Đổi IPv4/IPv6"><option value="A" {% if (selected.dns_family or 'A')=='A' %}selected{% endif %}>IPv4 (A)</option><option value="AAAA" {% if selected.dns_family=='AAAA' %}selected{% endif %}>IPv6 (AAAA)</option></select></form></h3><span>{{selected.source_group}} · {{selected.cf_zone_name or 'Cloudflare legacy/chưa gắn Zone'}}</span></div><div><span class="status-pill {% if selected.control_enabled %}ok{% else %}muted{% endif %}">Controller {{'ON' if selected.control_enabled else 'OFF'}}</span> <span class="status-pill {% if selected.active_total>=selected.slot_total and selected.slot_total>0 %}ok{% else %}warn{% endif %}">{{selected.active_total}} / {{selected.slot_total}} Active</span></div></div>
+    <div class="dns-detail-grid">
+      <div class="dns-slot-panel"><h4>Phân bổ theo Local</h4>{% for a in selected.allocations %}<div class="allocation-row"><div><b>{{a.local_code}}</b><small>{{a.total}} VPS tổng</small></div><div class="allocation-metrics"><span>Active <b>{{a.active_count}}/{{a.slots}}</b></span><span>Chờ <b>{{a.standby_count}}</b><span class="muted">Hết dữ liệu {{a.quota_exhausted_count}}</span><span class="muted">Offline {{a.offline_count}}</span><span class="muted">Blocked {{a.blocked_count}}</span></span><span>Lỗi/Hết <b>{{a.unavailable_count}}</b></span></div></div>{% else %}<div class="ui-empty sm">Pool chưa chọn Local.</div>{% endfor %}</div>
+      <div class="dns-active-panel"><h4>VPS đang dùng</h4>{% set ns=namespace(n=0) %}{% for a in selected.allocations %}{% for s in a.active %}<div class="active-vps-card"><div><b>{{s.name}}</b><small>{{a.local_code}} · {{s.current_ip or '-'}}</small></div><span>{{'%.1f'|format((s.traffic_month_bytes or 0)/1073741824)}} GB / {{selected.traffic_limit_gb|round|int}} GB</span></div>{% set ns.n=ns.n+1 %}{% endfor %}{% endfor %}{% if ns.n==0 %}<div class="ui-empty sm">Chưa có VPS Active khớp Pool.</div>{% endif %}</div>
+    </div>
+    <details class="dns-edit-details"><summary>Chỉnh sửa DNS Pool / đổi tên miền</summary>
+      <form method="post" action="/dns-pools/{{selected.id}}/edit" class="dns-edit-form">
+        <div class="ui-form-grid four">
+          <label><span>Cloudflare Domain</span><select name="cf_domain_id" id="editDomain"><option value="">Legacy / chưa chọn</option>{% for d in cf_domains %}<option value="{{d.id}}" data-zone="{{d.zone_name}}" {% if selected.cf_domain_id==d.id %}selected{% endif %}>{{d.zone_name}}{% if d.is_default %} · mặc định{% endif %}</option>{% endfor %}</select></label>
+          <label><span>Hostname</span><input name="name" value="{{selected.name}}" required></label>
+          <label><span>Group nguồn</span><select name="source_group" id="editGroup">{% for g in groups %}<option value="{{g.name}}" {% if selected.source_group==g.name %}selected{% endif %}>{{g.name}}</option>{% endfor %}</select></label>
+          <label><span>TTL</span><input type="number" min="60" name="ttl" value="{{selected.ttl}}"></label>
+          <label><span>Ngưỡng traffic RX+TX / VPS (GB, 1024³)</span><input type="number" min="0.1" step="0.1" name="traffic_limit_gb" value="{{selected.traffic_limit_gb}}"></label>
+          <label class="wide"><span>Ghi chú</span><input name="note" value="{{selected.note or ''}}"></label>
+        </div>
+        <div class="switch-row"><label>Loại DNS<select name="dns_family"><option value="A" {% if (selected.dns_family or 'A')=='A' %}selected{% endif %}>IPv4 (A)</option><option value="AAAA" {% if selected.dns_family=='AAAA' %}selected{% endif %}>IPv6 (AAAA)</option></select></label><label class="switch-box"><input type="checkbox" name="rotation_enabled" {% if selected.rotation_enabled %}checked{% endif %}><span></span><div><b>Rotation</b><small>Chỉ chạy khi Controller được bật thủ công</small></div></label></div>
+        <div class="local-picker" id="editLocalPicks"></div>
+        <div class="form-actions"><button class="ui-btn primary">Lưu cấu hình Pool</button></div>
+      </form>
+    </details>
+    <div class="danger-zone"><form method="post" action="{{ url_for('dns_pool_controller_toggle',pool_id=selected.id) }}" class="inline-form"><input type="hidden" name="action" value="{{'disable' if selected.control_enabled else 'enable'}}"><button class="ui-btn {{'ghost' if selected.control_enabled else 'primary'}} sm">{{'Tắt Controller' if selected.control_enabled else 'Bật Controller'}}</button></form> <form method="post" action="/dns-pools/{{selected.id}}/delete" class="inline-form" onsubmit="return confirm('Xóa cấu hình DNS Pool {{selected.name}}? Chỉ thực hiện được khi Pool không còn assignment/handoff.')"><button class="ui-btn danger sm">Xóa cấu hình Pool</button></form></div>
+  </section>{% endif %}
+</div>
+
+<div class="ui-modal-backdrop" id="poolModal" aria-hidden="true"><div class="ui-modal wide">
+  <div class="ui-modal-head"><div><h3>Thêm DNS Pool</h3><p>Chọn Zone Cloudflare, Group, Local và số VPS Active.</p></div><button class="ui-modal-close" type="button">×</button></div>
+  <form method="post" class="ui-modal-body"><div class="ui-form-grid three">
+    <label><span>Cloudflare Domain</span><select name="cf_domain_id" id="createDomain"><option value="">Legacy / chưa chọn</option>{% for d in cf_domains %}<option value="{{d.id}}" data-zone="{{d.zone_name}}" {% if d.is_default %}selected{% endif %}>{{d.zone_name}}{% if d.is_default %} · mặc định{% endif %}</option>{% endfor %}</select></label>
+    <label><span>Tên DNS / Hostname</span><input name="name" id="createHostname" placeholder="intd1 hoặc intd1.example.com" required><small id="hostnamePreview"></small></label>
+    <label><span>Group nguồn</span><select name="source_group" id="createGroup">{% for g in groups %}<option value="{{g.name}}">{{g.name}}</option>{% endfor %}</select></label>
+    <label><span>TTL</span><input type="number" min="60" name="ttl" value="60"></label><label><span>Ngưỡng traffic RX+TX / VPS (GB, 1024³)</span><input type="number" min="0.1" step="0.1" name="traffic_limit_gb" value="2000"></label><label><span>Ghi chú</span><input name="note" placeholder="Ví dụ JP #1"></label>
+  </div>
+  <div class="switch-row"><label>Loại DNS<select name="dns_family"><option value="A">IPv4 (A)</option><option value="AAAA">IPv6 (AAAA)</option></select></label><label class="switch-box"><input type="checkbox" name="rotation_enabled"><span></span><div><b>Traffic Rotation</b><small>Controller tạo mới luôn OFF</small></div></label></div>
+  <div class="local-picker-block"><h4>Local + số VPS Active</h4><div class="local-picker" id="createLocalPicks"></div></div>
+  <div class="ui-modal-foot"><button class="ui-btn ghost ui-modal-close" type="button">Hủy</button><button class="ui-btn primary">＋ Tạo DNS Pool</button></div></form>
+</div></div>
+{% endblock %}
+{% block scripts %}<script>
+(()=>{const groupLocals={{group_locals|tojson}},modal=document.getElementById('poolModal');function close(){modal?.classList.remove('open')}document.getElementById('openPoolModal')?.addEventListener('click',()=>{modal.classList.add('open');draw('create')});document.querySelectorAll('.ui-modal-close').forEach(b=>b.addEventListener('click',close));modal?.addEventListener('click',e=>{if(e.target===modal)close()});
+function picker(prefix,selected={}){const sel=document.getElementById(prefix+'Group'),box=document.getElementById(prefix+'LocalPicks');if(!sel||!box)return;const rows=groupLocals[sel.value]||[];box.innerHTML=rows.length?'':'<div class="ui-empty sm">Group chưa có Local.</div>';rows.forEach(r=>{const checked=Object.prototype.hasOwnProperty.call(selected,r.local_code),slots=checked?selected[r.local_code]:2;const l=document.createElement('label');l.className='local-pick-option';l.innerHTML=`<input type="checkbox" name="locals" value="${r.local_code}" ${checked?'checked':''}><span class="checkmark">✓</span><div><b>${r.local_code}</b><small>${r.cnt} VPS trong kho</small></div><label class="slot-box">Active <input type="number" name="slots_${r.local_code}" value="${slots}" min="1" max="100"></label>`;box.appendChild(l)});}
+function draw(prefix){picker(prefix,{})}document.getElementById('createGroup')?.addEventListener('change',()=>draw('create'));draw('create');
+const selectedSlots={ {% if selected %}{% for a in selected.allocations %}"{{a.local_code}}":{{a.slots}}{% if not loop.last %},{% endif %}{% endfor %}{% endif %} };picker('edit',selectedSlots);document.getElementById('editGroup')?.addEventListener('change',()=>picker('edit',{}));
+const search=document.getElementById('poolSearch');search?.addEventListener('input',()=>{const q=search.value.toLowerCase().trim();document.querySelectorAll('.pool-row').forEach(r=>r.hidden=q&&!r.dataset.name.includes(q))});
+const host=document.getElementById('createHostname'),dom=document.getElementById('createDomain'),prev=document.getElementById('hostnamePreview');function preview(){if(!prev)return;let h=(host?.value||'').trim().replace(/\.$/,'');let z=dom?.selectedOptions?.[0]?.dataset.zone||'';prev.textContent=h?(h.includes('.')||!z?h:`→ ${h}.${z}`):''}host?.addEventListener('input',preview);dom?.addEventListener('change',preview);preview();})();
+</script>{% endblock %}
