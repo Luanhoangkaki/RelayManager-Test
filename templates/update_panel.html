@@ -74,7 +74,7 @@
   </section>
   {% endif %}
 
-  <section class="upd-progress-container" data-upd-progress hidden>
+  <section class="upd-progress-container" data-upd-progress data-upd-apply-status="{{ state.apply_status }}" hidden>
     <div class="upd-progress-header">
       <strong data-upd-progress-status>Đang cập nhật</strong>
       <span data-upd-progress-step></span>
@@ -175,9 +175,9 @@
       <svg class="upd-icon upd-collapsible-icon" aria-hidden="true"><use href="#upd-icon-chevron"></use></svg>
     </button>
     <div class="upd-collapsible-content" id="advanced-config" hidden>
-      <form method="post" action="{{ url_for('update_panel.save') }}" class="upd-config-form">
+      <form method="post" action="{{ url_for('update_panel.save') }}" id="upd-config-form" class="upd-config-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="upd-form-section"><div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="enabled" name="enabled" value="1" {% if settings.enabled %}checked{% endif %}><label for="enabled">Tự động kiểm tra phiên bản mới</label></div></div>
+        <div class="upd-form-section"><div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="enabled" name="enabled" value="1" {% if settings.enabled %}checked{% endif %}><label for="enabled">Tự động kiểm tra phiên bản mới</label></div><div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="apply_enabled" name="apply_enabled" value="1" {% if settings.apply_enabled %}checked{% endif %}><label for="apply_enabled">Cho phép nút cập nhật thủ công</label></div></div>
         <div class="upd-form-grid">
           <div class="upd-form-group"><label for="repo_owner">Owner</label><input type="text" id="repo_owner" name="repo_owner" value="{{ settings.repo_owner }}" placeholder="vd: my-org" autocomplete="off"></div>
           <div class="upd-form-group"><label for="repo_name">Repository</label><input type="text" id="repo_name" name="repo_name" value="{{ settings.repo_name }}" placeholder="vd: relay-manager" autocomplete="off"></div>
@@ -196,9 +196,8 @@
       <form method="post" action="{{ url_for('update_panel.apply') }}" id="upd-apply-form" class="upd-apply-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="upd-subsection-heading"><p class="upd-panel-kicker">MANUAL DEPLOYMENT</p><h3>Tùy chọn cập nhật thủ công</h3></div>
-        <div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="apply_enabled" name="apply_enabled" value="1" {% if settings.apply_enabled %}checked{% endif %} disabled><label for="apply_enabled">Cho phép nút cập nhật thủ công</label></div>
-        <div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="apply_restart" name="apply_restart" value="1" {% if settings.apply_restart %}checked{% endif %}><label for="apply_restart">Tự khởi động lại dịch vụ sau khi cập nhật</label></div>
-        <div class="upd-form-group"><label for="restart_command">Lệnh khởi động lại</label><input type="text" id="restart_command" name="restart_command" value="{{ settings.restart_command }}" placeholder="systemctl restart relay-manager"><p class="upd-form-hint">Để trống để bỏ qua khởi động lại.</p></div>
+        <div class="upd-form-group upd-form-checkbox"><input type="checkbox" id="apply_restart" name="apply_restart" value="1" form="upd-config-form" {% if settings.apply_restart %}checked{% endif %}><label for="apply_restart">Tự khởi động lại dịch vụ sau khi cập nhật</label></div>
+        <div class="upd-form-group"><label for="restart_command">Lệnh khởi động lại</label><input type="text" id="restart_command" name="restart_command" value="{{ settings.restart_command }}" form="upd-config-form" placeholder="systemctl restart relay-manager"><p class="upd-form-hint">Để trống để bỏ qua khởi động lại.</p></div>
         {% if state.apply_status == 'running' %}<p class="upd-apply-status-text upd-apply-running"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-refresh"></use></svg> Đang cập nhật... Vui lòng chờ.</p>{% elif state.apply_status == 'error' and state.apply_message %}<p class="upd-apply-status-text upd-apply-error"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-alert"></use></svg> {{ state.apply_message }}</p>{% elif state.apply_status == 'success' and state.applied_at %}<p class="upd-apply-status-text upd-apply-success"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-check"></use></svg> Cập nhật thành công lúc {{ state.applied_at }}</p>{% endif %}
         <p class="upd-form-note"><svg class="upd-icon upd-icon-sm" aria-hidden="true"><use href="#upd-icon-shield"></use></svg> Hệ thống tải mã nguồn qua HTTPS tarball và thực hiện staging deployment.</p>
         {% if not settings.apply_enabled %}<span class="upd-btn-hint">Bật tùy chọn cho phép cập nhật thủ công để dùng nút trên cùng.</span>{% elif not state.update_available %}<span class="upd-btn-hint">Chưa có bản mới để áp dụng.</span>{% endif %}
@@ -219,5 +218,4 @@
 
 {% block scripts %}
 <script src="/static/update-panel.js"></script>
-{% if state.apply_status in ('queued', 'running') %}<script>setTimeout(function(){ location.reload(); }, 5000);</script>{% endif %}
 {% endblock %}

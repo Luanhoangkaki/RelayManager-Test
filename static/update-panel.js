@@ -85,6 +85,7 @@
         _applySubmitted = true;
         var applyBtn = document.querySelector('[data-upd-apply-btn]');
         if (applyBtn) {
+          _applyButtonHTML = applyBtn.innerHTML;
           applyBtn.disabled = true;
           applyBtn.textContent = 'Đang xử lý...';
         }
@@ -352,40 +353,46 @@
 
   var _statusPollTimer = null;
   var _pollCount = 0;
+  var _pollInFlight = false;
+  var _pollStartedAt = 0;
   var _lastUpdating = false;
   var _applySubmitted = false;
+  var _applyButtonHTML = '';
+  var _reconnectNoticeShown = false;
+  var POLL_INTERVAL = 2000;
+  var POLL_TIMEOUT = 10 * 60 * 1000;
   var TERMINAL_STATUSES = {
-    'completed': 'success',
     'success': 'success',
-    'failed': 'failed',
     'error': 'failed',
-    'rollback': 'rollback',
+    'failed': 'failed',
     'rollback_success': 'rollback_success',
-    'rollback_failed': 'rollback_failed'
+    'rollback_failed': 'rollback_failed',
+    'rejected': 'failed'
   };
 
   var startStatusPolling = function () {
-    if (_statusPollTimer) return; // Already polling
-
+    if (_statusPollTimer) return;
     _pollCount = 0;
-    updateDaemonStatus(); // Immediate first poll
+    _pollStartedAt = Date.now();
+    updateDaemonStatus();
+  };
 
-    _statusPollTimer = window.setInterval(function () {
-      updateDaemonStatus();
-      _pollCount++;
-
-      // Auto-stop polling after 10 minutes idle (120 polls × 5s)
-      if (_pollCount > 120 && !_lastUpdating) {
-        stopStatusPolling();
-      }
-    }, 5000); // Poll every 5 seconds during update
+  var scheduleStatusPoll = function () {
+    if (!_statusPollTimer && _pollStartedAt) {
+      _statusPollTimer = window.setTimeout(function () {
+        _statusPollTimer = null;
+        updateDaemonStatus();
+      }, POLL_INTERVAL);
+    }
   };
 
   var stopStatusPolling = function () {
     if (_statusPollTimer) {
-      window.clearInterval(_statusPollTimer);
+      window.clearTimeout(_statusPollTimer);
       _statusPollTimer = null;
     }
+    _pollInFlight = false;
+    _pollStartedAt = 0;
   };
 
   /**
@@ -480,93 +487,66 @@
   // ========================================================================
 
   var updateDaemonStatus = function () {
+    if (_pollInFlight) return;
+    if (_pollStartedAt && Date.now() - _pollStartedAt > POLL_TIMEOUT) {
+      showNotification('Không thể xác nhận kết quả cập nhật trong thời gian giới hạn.', 'error');
+      _applySubmitted = false;
+      stopStatusPolling();
+      restoreApplyButton();
+      return;
+    }
+    _pollInFlight = true;
     fetch('/update/api/status', {
       method: 'GET',
       headers: { 'Accept': 'application/json' },
       credentials: 'same-origin'
     })
     .then(function (response) {
-      if (!response.ok) throw new Error('API error');
+      if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.json();
     })
     .then(function (data) {
-      if (!data.ok) return;
-
-      // Update service status if available
-      if (data.services) {
-        updateServiceStatus(data.services);
-      }
-
-      // Track queued/running state from both daemon and persisted panel state.
+      _pollInFlight = false;
+      if (!data.ok) throw new Error('API returned not ok');
+      _reconnectNoticeShown = false;
       var state = data.state || {};
-      var applyStatus = state.apply_status || '';
-      var isUpdating = !!data.applying || ['queued', 'running'].indexOf(applyStatus) !== -1 ||
-        (data.daemon_status && data.daemon_status !== 'idle');
-      var terminalResult = TERMINAL_STATUSES[data.daemon_status] || TERMINAL_STATUSES[applyStatus];
+      updateVersionAvailability(state);
+      var terminalResult = TERMINAL_STATUSES[state.apply_status] ||
+        TERMINAL_STATUSES[data.daemon_result];
+      var isUpdating = !!data.applying || ['queued', 'running'].indexOf(state.apply_status) !== -1;
+      _lastUpdating = isUpdating;
+      if (data.services) updateServiceStatus(data.services);
+      updateProgress(data);
+      updateApplyButton(data);
 
-      // A terminal daemon result is shown before refreshing the data panels.
       if (_applySubmitted && terminalResult) {
-        var terminalMessage = {
-          success: 'Cập nhật thành công.',
-          failed: 'Cập nhật thất bại.',
-          rollback_success: 'Cập nhật thất bại, rollback thành công.',
-          rollback_failed: 'Cập nhật và rollback đều thất bại.'
-        }[terminalResult] || 'Tiến trình cập nhật đã kết thúc.';
-        showNotification(terminalMessage, terminalResult === 'success' ? 'success' : 'error');
+        var message = state.apply_message || data.daemon_result_message ||
+          ({success: 'Cập nhật thành công.', failed: 'Cập nhật thất bại.',
+            rollback_success: 'Cập nhật thất bại, rollback thành công.',
+            rollback_failed: 'Cập nhật và rollback đều thất bại.'}[terminalResult]);
+        showNotification(message || 'Tiến trình cập nhật đã kết thúc.',
+          terminalResult === 'success' ? 'success' : 'error');
         _applySubmitted = false;
         stopStatusPolling();
         fetchHistory();
-
-        // Trigger backend re-check to sync version state, then reload
-        if (terminalResult === 'success' || terminalResult === 'rollback_success') {
-          showNotification('Đang đồng bộ phiên bản...', 'info');
+        if (terminalResult === 'success') {
+          window.sessionStorage.setItem('upd-success-notice', 'Cập nhật Panel thành công.');
           triggerReCheckThenReload();
         } else {
-          window.setTimeout(function () { window.location.reload(); }, 1500);
+          restoreApplyButton();
         }
         return;
       }
-
-      // Detect transition from an active transaction to idle.
-      if (_applySubmitted && _lastUpdating && !isUpdating) {
-        showNotification('Tiến trình cập nhật đã kết thúc. Đang tải lại dữ liệu...', 'success');
-        _applySubmitted = false;
-        stopStatusPolling();
-        fetchHistory();
-        triggerReCheckThenReload();
-        return;
-      }
-      _lastUpdating = isUpdating;
-
-      // Update daemon service status
-      var services = document.querySelectorAll('.upd-service');
-      services.forEach(function (serviceEl) {
-        var nameEl = serviceEl.querySelector('.upd-service-name strong');
-        if (!nameEl) return;
-        var serviceName = nameEl.textContent.trim();
-
-        if (serviceName === 'Update Daemon') {
-          serviceEl.classList.remove('upd-service-unknown', 'upd-service-down');
-          if (data.daemon_alive) {
-            serviceEl.classList.add('upd-service-ok');
-            var badge = serviceEl.querySelector('.upd-service-badge');
-            if (badge) badge.textContent = 'Hoạt động';
-          } else {
-            serviceEl.classList.add('upd-service-down');
-            var badge = serviceEl.querySelector('.upd-service-badge');
-            if (badge) badge.textContent = 'Không hoạt động';
-          }
-        }
-      });
-
-      // Update real progress from daemon state
-      updateProgress(data);
-
-      // Update apply button state
-      updateApplyButton(data);
+      if (_applySubmitted) scheduleStatusPoll();
     })
     .catch(function (err) {
-      console.warn('Failed to fetch daemon status:', err);
+      _pollInFlight = false;
+      if (_applySubmitted && _pollStartedAt && Date.now() - _pollStartedAt <= POLL_TIMEOUT) {
+        showReconnectNotice();
+        scheduleStatusPoll();
+      } else {
+        console.warn('Failed to fetch daemon status:', err);
+      }
     });
   };
 
@@ -608,26 +588,46 @@
     }
   };
 
+  var restoreApplyButton = function () {
+    var applyBtn = document.querySelector('[data-upd-apply-btn]');
+    if (!applyBtn) return;
+    applyBtn.innerHTML = _applyButtonHTML || '<span>Cập nhật ngay</span>';
+    updateApplyButton({state: {update_available: false}, daemon_alive: true, applying: false});
+  };
+
+  var showReconnectNotice = function () {
+    var banner = document.querySelector('[data-upd-live]');
+    if (banner) banner.textContent = 'Panel đang khởi động lại, đang kết nối lại...';
+    if (!_reconnectNoticeShown) {
+      _reconnectNoticeShown = true;
+      showNotification('Panel đang khởi động lại, đang kết nối lại...', 'info');
+    }
+  };
+
   var updateApplyButton = function (data) {
     var applyBtn = document.querySelector('[data-upd-apply-btn]');
     if (!applyBtn) return;
-
     var state = data.state || {};
-    var canUpdate = data.daemon_alive &&
-                    !data.applying &&
-                    state.update_available &&
-                    state.latest_version;
-
+    var installable = !!(state.latest_asset_url && /^[0-9a-f]{64}$/i.test(state.latest_checksum || ''));
+    var manualEnabled = data.apply_enabled !== false;
+    var canUpdate = manualEnabled && !!data.daemon_alive && !data.applying &&
+      !!state.update_available && !!state.latest_version && installable;
     applyBtn.disabled = !canUpdate;
+    applyBtn.title = canUpdate ? 'Cập nhật ngay' :
+      (!manualEnabled ? 'Cập nhật thủ công đang bị tắt' :
+        (state.update_available ? 'Release chưa sẵn sàng để cập nhật' : 'Đã là bản mới nhất'));
+  };
 
-    if (!data.daemon_alive) {
-      applyBtn.title = 'Daemon không hoạt động';
-    } else if (data.applying) {
-      applyBtn.title = 'Đang cập nhật';
-    } else if (!state.update_available) {
-      applyBtn.title = 'Không có bản cập nhật';
-    } else {
-      applyBtn.title = 'Cập nhật ngay';
+  var updateVersionAvailability = function (state) {
+    var updateNotice = document.querySelector('.upd-notice-update');
+    if (updateNotice) updateNotice.hidden = !state.update_available;
+    var availablePill = document.querySelector('.upd-state-pill-available');
+    if (availablePill) availablePill.hidden = !state.update_available;
+    var bannerState = document.querySelector('.upd-banner-state');
+    if (bannerState && !state.update_available && state.ok !== false) {
+      bannerState.textContent = '✓ Đã là bản mới nhất';
+      bannerState.classList.remove('upd-state-available');
+      bannerState.classList.add('upd-state-current');
     }
   };
 
@@ -778,10 +778,22 @@
   var init = function () {
     initCollapsibles();
     initFormInteractions();
+    var applyBtn = document.querySelector('[data-upd-apply-btn]');
+    if (applyBtn) _applyButtonHTML = applyBtn.innerHTML;
+    var successNotice = window.sessionStorage.getItem('upd-success-notice');
+    if (successNotice) {
+      window.sessionStorage.removeItem('upd-success-notice');
+      showNotification(successNotice, 'success');
+    }
     updateDaemonStatus();
     fetchCommits();
     fetchHistory();
     initCopyButtons();
+    var progress = document.querySelector('[data-upd-progress]');
+    if (progress && ['queued', 'running'].indexOf(progress.getAttribute('data-upd-apply-status')) !== -1) {
+      _applySubmitted = true;
+      startStatusPolling();
+    }
   };
 
   if (document.readyState === 'loading') {

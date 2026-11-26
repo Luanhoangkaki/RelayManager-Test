@@ -445,9 +445,79 @@ def default_state():
     }
 
 
-def load_state(config_dir=None):
+def _read_daemon_state(shared_dir=None):
+    """Read the daemon result without confusing it with panel state."""
+    path = os.path.join(shared_dir or _shared_dir(), "update-state.json")
+    data = _read_json(path)
+    return data if isinstance(data, dict) else {}
+
+
+def _daemon_result_for(state, shared_dir=None):
+    """Return a daemon terminal result belonging to this apply request."""
+    daemon = _read_daemon_state(shared_dir)
+    status = str(daemon.get("status") or "")
+    if status not in {"success", "failed", "rejected"}:
+        return daemon
+    started = _parse_iso((state or {}).get("apply_started_at"))
+    daemon_time = daemon.get("timestamp")
+    if started is not None and daemon_time:
+        try:
+            if float(daemon_time) < started.timestamp() - 5:
+                return {}
+        except (TypeError, ValueError):
+            return {}
+    target = str((state or {}).get("latest_version") or "")
+    daemon_target = str(daemon.get("target_version") or "")
+    result = daemon.get("result") or {}
+    result_target = str(result.get("new_version") or "") if isinstance(result, dict) else ""
+    if target and daemon_target and daemon_target != target and result_target != target:
+        return {}
+    return daemon
+
+
+def _reconcile_state(state, config_dir=None, app_dir=None):
+    """Merge daemon outcome and actual VERSION into the panel state."""
+    data = default_state()
+    data.update(state or {})
+    current = read_version(app_dir)
+    data["current_version"] = current
+    if data.get("apply_status") in ("queued", "running"):
+        daemon = _daemon_result_for(data, _shared_dir())
+        daemon_status = str(daemon.get("status") or "")
+        result = daemon.get("result") or {}
+        if daemon_status in {"success", "failed", "rejected"}:
+            message = str(daemon.get("message") or "")
+            if isinstance(result, dict):
+                message = str(result.get("message") or message)
+                rollback_ok = result.get("rollback_ok")
+                if daemon_status == "failed" and rollback_ok is True:
+                    data["apply_status"] = "rollback_success"
+                elif daemon_status == "failed" and rollback_ok is False:
+                    data["apply_status"] = "rollback_failed"
+                else:
+                    data["apply_status"] = "success" if daemon_status == "success" else "error"
+            else:
+                data["apply_status"] = "success" if daemon_status == "success" else "error"
+            data["apply_message"] = message[:500]
+            if data["apply_status"] == "success":
+                data["applied_at"] = data.get("applied_at") or _now_iso()
+            data["apply_started_at"] = ""
+    latest = str(data.get("latest_version") or "")
+    if latest:
+        data["update_available"] = is_newer(latest, current)
+    elif data.get("compare_mode") == "commit":
+        data["update_available"] = bool(
+            data.get("latest_commit") and
+            data.get("latest_commit") != data.get("installed_commit"))
+    if config_dir is not None and data != state:
+        save_state(data, config_dir)
+    return data
+
+
+def load_state(config_dir=None, app_dir=None):
     state = default_state()
     state.update(_read_json(state_path(config_dir)))
+    state = _reconcile_state(state, config_dir, app_dir)
     if state.get("apply_status") in ("queued", "running"):
         started = _parse_iso(state.get("apply_started_at"))
         if started is None or (datetime.now(timezone.utc) - started) > timedelta(
@@ -684,7 +754,7 @@ def run_check(settings=None, cipher=None, current_version=None, app_dir=None,
     cipher = cipher if cipher is not None else _config["cipher"]
     settings = settings if settings is not None else load_settings(config_dir)
     current_version = current_version or read_version(app_dir)
-    state = load_state(config_dir)
+    state = load_state(config_dir, app_dir)
     previous_available = bool(state.get("update_available"))
     previous_latest = str(state.get("latest_version")
                           or state.get("latest_commit") or "")
@@ -939,7 +1009,7 @@ def apply_update(settings, app_dir=None, config_dir=None):
     """
     app_dir = app_dir or _config["app_dir"]
     config_dir = _cfg_dir(config_dir)
-    state = load_state(config_dir)
+    state = load_state(config_dir, app_dir)
     lock_fd = None
 
     def _fail(message):
@@ -1356,6 +1426,20 @@ def _heartbeat_path() -> str:
     return os.path.join(_shared_dir(), HEARTBEAT_FILENAME)
 
 
+def _daemon_status_payload():
+    """Return the daemon state file fields used by the status API."""
+    daemon = _read_daemon_state(_shared_dir())
+    result = daemon.get("result") if isinstance(daemon.get("result"), dict) else {}
+    return {
+        "daemon_result": str(daemon.get("status") or ""),
+        "daemon_result_message": str(
+            result.get("message") or daemon.get("message") or "")[:500],
+        "daemon_result_timestamp": daemon.get("timestamp"),
+        "daemon_result_target": str(
+            result.get("new_version") or daemon.get("target_version") or ""),
+    }
+
+
 @_bp.get("/update/api/status")
 @login_required
 def api_status():
@@ -1384,18 +1468,22 @@ def api_status():
     from updater.service_status import get_service_status
     services = get_service_status(use_cache=True)
 
-    return jsonify({
+    state = load_state()
+    payload = {
         "ok": True,
         "app_version": read_version(),
+        "apply_enabled": bool(load_settings().get("apply_enabled")),
         "applying": _apply_lock.locked(),
         "daemon_alive": daemon_alive,
         "daemon_pid": daemon_pid,
         "daemon_status": daemon_status,
         "daemon_progress": daemon_progress,
         "daemon_step": daemon_step,
-        "state": load_state(),
+        "state": state,
         "services": services,
-    })
+    }
+    payload.update(_daemon_status_payload())
+    return jsonify(payload)
 
 
 @_bp.post("/update/check")
@@ -1444,7 +1532,16 @@ def apply():
         return redirect(url_for("update_panel.page"))
 
     if not state.get("update_available"):
-        flash("Không có bản cập nhật để áp dụng. Hãy kiểm tra lại trước.")
+        flash("Không có bản cập nhật để áp dụng. Hãy kiểm tra lại phiên bản hiện tại.")
+        return redirect(url_for("update_panel.page"))
+
+    current_version = read_version()
+    target_version = str(state.get("latest_version") or "")
+    if target_version and not is_newer(target_version, current_version):
+        state["current_version"] = current_version
+        state["update_available"] = False
+        save_state(state, config_dir)
+        flash("Panel đã là bản mới nhất, không cần cài lại.")
         return redirect(url_for("update_panel.page"))
 
     # Check if update already queued or running
